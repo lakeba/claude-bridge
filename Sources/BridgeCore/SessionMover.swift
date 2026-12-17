@@ -158,6 +158,18 @@ public enum SessionMover {
         return result
     }
 
+    /// Archives a session in Claude for Mac by its record. Only works while that app is closed:
+    /// a running app keeps its list in memory and writes it back.
+    public static func archive(recordAt path: String) throws {
+        guard var o = readJSON(path), o["recordKind"] as? String == "ccd" else { throw MoveError.unknownFormat("the original's record can't be read") }
+        o["isArchived"] = true
+        let data = try JSONSerialization.data(withJSONObject: o)
+        try data.write(to: URL(fileURLWithPath: path + ".tmp"))
+        _ = try fm.replaceItemAt(URL(fileURLWithPath: path), withItemAt: URL(fileURLWithPath: path + ".tmp"))
+    }
+
+    public static func isArchived(_ path: String) -> Bool { (readJSON(path)?["isArchived"] as? Bool) == true }
+
     /// A minimal record for a terminal session going into Claude for Mac.
     static func newRecord(cliSessionId: String, history: String) -> [String: Any]? {
         guard let cwd = firstCwd(history) else { return nil }
@@ -182,5 +194,44 @@ public enum SessionMover {
         guard let last = records.max(by: { $0.time < $1.time }), let rate = Pricing.rate(for: last.model) else { return nil }
         let context = last.input + last.cacheRead + last.cacheWrite5m + last.cacheWrite1h + last.output
         return (context, Double(context) * rate.input * 2 / 1_000_000)
+    }
+}
+
+/// Originals to archive once their Claude for Mac is closed (it rewrites its records while it runs).
+public enum PendingArchives {
+    public struct Item: Codable, Hashable, Sendable { public var profileID: String; public var recordPath: String; public var added: Date }
+
+    static var url: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/ClaudeBridge/pending-archives.json")
+    }
+
+    public static func load() -> [Item] {
+        (try? JSONDecoder().decode([Item].self, from: Data(contentsOf: url))) ?? []
+    }
+
+    static func save(_ items: [Item]) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let d = try? JSONEncoder().encode(items) { try? d.write(to: url, options: .atomic) }
+    }
+
+    public static func add(profileID: String, recordPath: String) {
+        save(load().filter { $0.recordPath != recordPath } + [Item(profileID: profileID, recordPath: recordPath, added: Date())])
+    }
+
+    /// Archives the originals of profiles whose app isn't running. Returns how many were done.
+    @discardableResult
+    public static func apply(runningProfiles: Set<String>) -> Int {
+        var items = load()
+        guard !items.isEmpty else { return 0 }
+        var done = 0
+        items.removeAll { item in
+            if !FileManager.default.fileExists(atPath: item.recordPath) { return true }
+            if Date().timeIntervalSince(item.added) > 30 * 86_400 { return true }
+            guard !runningProfiles.contains(item.profileID) else { return false }
+            if (try? SessionMover.archive(recordAt: item.recordPath)) != nil { done += 1; return true }
+            return false
+        }
+        save(items)
+        return done
     }
 }

@@ -139,6 +139,7 @@ final class AppModel {
         }
         statuses = st
         fixWrongAccountCopies()
+        applyPendingArchives()
         // Keep each profile's own copy of Claude current (not while it runs).
         if Date().timeIntervalSince(lastCopyCheck) > 600 {
             lastCopyCheck = Date()

@@ -212,6 +212,10 @@ struct MenuView: View {
         HStack(spacing: 6) {
             Circle().fill(s.status == "busy" ? Color.orange : Color.green).frame(width: 6, height: 6)
             Text(s.name).lineLimit(1).truncationMode(.middle)
+            if let id = s.sessionId, let src = model.movedFrom[id] {
+                Text("from \(src)").font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Color.accentColor.opacity(0.15), in: Capsule()).foregroundStyle(Color.accentColor)
+            }
             Spacer()
             Toggle("", isOn: Binding(get: { model.isAllowed(s) }, set: { model.setAllowed(s, $0) }))
                 .toggleStyle(.checkbox).labelsHidden()

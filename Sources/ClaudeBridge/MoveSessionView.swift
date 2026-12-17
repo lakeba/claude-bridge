@@ -12,18 +12,26 @@ struct MoveCandidate: Identifiable, Hashable {
     var lastActivity: Date
 }
 
+/// What happens in the target account after the copy.
 enum AfterMove: String, CaseIterable, Identifiable {
     case restartApp, terminal, later
     var id: String { rawValue }
 }
 
+/// What happens to the original.
+enum OriginalMode: String, CaseIterable, Identifiable {
+    case removeNow, removeWhenClosed, keep
+    var id: String { rawValue }
+}
+
 extension AppModel {
     func moveCandidates(from p: ClaudeProfile) -> [MoveCandidate] {
-        var out = SessionMover.appSessions(of: p).map {
-            MoveCandidate(cliSessionId: $0.cliSessionId, title: $0.title, cwd: $0.cwd, appRecord: $0.path, lastActivity: $0.lastActivity)
-        }
+        let code = p.code?.configDir ?? ""
+        var out = SessionMover.appSessions(of: p)
+            .filter { SessionMover.historyFile(cliSessionId: $0.cliSessionId, in: code) != nil }
+            .map { MoveCandidate(cliSessionId: $0.cliSessionId, title: $0.title, cwd: $0.cwd, appRecord: $0.path, lastActivity: $0.lastActivity) }
         let known = Set(out.map(\.cliSessionId))
-        for s in snapshot.sessions where s.accountID == p.sessionsDir && s.kind != nil {
+        for s in snapshot.sessions where s.accountID == p.sessionsDir {
             guard let id = s.sessionId, !known.contains(id), let code = p.code?.configDir,
                   let h = SessionMover.historyFile(cliSessionId: id, in: code) else { continue }
             out.append(MoveCandidate(cliSessionId: id, title: s.name, cwd: SessionMover.firstCwd(h) ?? "~",
@@ -32,62 +40,104 @@ extension AppModel {
         return out.sorted { $0.lastActivity > $1.lastActivity }
     }
 
-    func liveSession(_ cliSessionId: String) -> SessionRecord? {
-        snapshot.sessions.first { $0.sessionId == cliSessionId }
+    func liveSession(_ cliSessionId: String, in p: ClaudeProfile) -> SessionRecord? {
+        snapshot.sessions.first { $0.sessionId == cliSessionId && $0.accountID == p.sessionsDir }
     }
-
-    func liveSessions(of p: ClaudeProfile) -> [SessionRecord] {
-        snapshot.sessions.filter { $0.accountID == p.sessionsDir }
-    }
+    func liveSessions(of p: ClaudeProfile) -> [SessionRecord] { snapshot.sessions.filter { $0.accountID == p.sessionsDir } }
+    func desktopRunning(_ p: ClaudeProfile) -> Bool { statuses[p.id]?.desktopRunning == true }
 
     func usageRecords(session cliSessionId: String, in p: ClaudeProfile) -> [UsageRecord] {
         (usage[p.id] ?? []).filter { $0.session == cliSessionId }
     }
 
-    /// Moves a session and then does what was chosen. Returns a line for the user.
-    func performMove(_ c: MoveCandidate, from: ClaudeProfile, to: ClaudeProfile, then after: AfterMove) async -> (ok: Bool, message: String) {
-        if liveSession(c.cliSessionId)?.status == "busy" {
-            return (false, "\"\(c.title)\" is working right now. Try again when its dot is green.")
-        }
-        if after == .restartApp, let busy = liveSessions(of: to).first(where: { $0.status == "busy" }) {
-            return (false, "Claude \(to.displayName) is busy in \"\(busy.name)\". Try again when its sessions are idle, or pick another option.")
-        }
-        let result: SessionMover.Result
-        do {
-            result = try SessionMover.move(cliSessionId: c.cliSessionId, appRecord: c.appRecord, from: from, to: to)
-        } catch {
-            return (false, "\(error)")
-        }
-        var note = "Moved to \(to.displayName). The original stays in \(from.displayName)."
-        switch after {
-        case .terminal:
-            do { try ProfileManager.openTerminal(to, resume: c.cliSessionId, in: c.cwd) } catch { return (true, note + " Terminal didn't open: \(error)") }
-            note += " It's open in Terminal."
-        case .restartApp:
-            if result.appRecordPath == nil {
-                note += " Claude \(to.displayName) has no Code sessions yet, so it can't list it: open it in Terminal instead."
-            } else {
-                await restartDesktop(to)
-                note += " Claude \(to.displayName) restarted: it's in the Code sidebar."
-            }
-        case .later:
-            note += result.appRecordPath == nil ? "" : " It shows in Claude \(to.displayName) after its next restart."
-        }
-        refreshProfiles()
-        return (true, note)
+    /// Sessions that came from another account: Claude Code session id → that account's name.
+    var movedFrom: [String: String] {
+        get { (UserDefaults.standard.dictionary(forKey: "movedSessions") as? [String: String]) ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "movedSessions") }
     }
 
-    /// Quits a profile's Claude for Mac (by its own processes, never another profile's) and opens it again.
-    func restartDesktop(_ p: ClaudeProfile) async {
+    /// Archives originals whose app has closed since they were moved.
+    func applyPendingArchives() {
+        let running = Set(profiles.filter { desktopRunning($0) }.map(\.id))
+        PendingArchives.apply(runningProfiles: running)
+    }
+
+    /// Moves a session, reporting each step. Returns nil when everything worked, else what went wrong.
+    func performMove(_ c: MoveCandidate, from: ClaudeProfile, to: ClaudeProfile, original: OriginalMode, then after: AfterMove,
+                     step: @escaping @MainActor (String) -> Void) async -> String? {
+        // 1. Nothing that would be stopped may be working.
+        if liveSession(c.cliSessionId, in: from)?.status == "busy" {
+            return "\"\(c.title)\" is working right now. Try again when its dot is green."
+        }
+        if original == .removeNow, c.appRecord != nil, desktopRunning(from),
+           let busy = liveSessions(of: from).first(where: { $0.status == "busy" }) {
+            return "Claude \(from.displayName) is busy in \"\(busy.name)\". Try again when it's idle, or remove the original later."
+        }
+        if after == .restartApp, let busy = liveSessions(of: to).first(where: { $0.status == "busy" }) {
+            return "Claude \(to.displayName) is busy in \"\(busy.name)\". Try again when it's idle, or pick another option."
+        }
+        step("Checked that no session it affects is working")
+
+        // 2. Copy.
+        let result: SessionMover.Result
+        do { result = try SessionMover.move(cliSessionId: c.cliSessionId, appRecord: c.appRecord, from: from, to: to) }
+        catch { return "\(error)" }
+        movedFrom[c.cliSessionId] = from.displayName
+        step("Copied the conversation\(result.appRecordPath != nil ? " and its Code tab entry" : "") to \(to.displayName)")
+
+        // 3. The original.
+        if original != .keep {
+            if let rec = c.appRecord {
+                if !desktopRunning(from) {
+                    try? SessionMover.archive(recordAt: rec)
+                    step("Removed it from Claude \(from.displayName)")
+                } else if original == .removeNow {
+                    await quitDesktop(from)
+                    step("Closed Claude \(from.displayName)")
+                    do { try SessionMover.archive(recordAt: rec) } catch { return "\(error)" }
+                    step("Removed it from Claude \(from.displayName)")
+                    openDesktop(from)
+                    step("Opened Claude \(from.displayName) again")
+                } else {
+                    PendingArchives.add(profileID: from.id, recordPath: rec)
+                    step("It leaves Claude \(from.displayName) the next time that app closes")
+                }
+            } else if let live = liveSession(c.cliSessionId, in: from) {
+                kill(live.pid, SIGTERM)
+                step("Stopped the original in its terminal")
+            }
+        }
+
+        // 4. The new place.
+        switch after {
+        case .terminal:
+            do { try ProfileManager.openTerminal(to, resume: c.cliSessionId, in: c.cwd) } catch { return "Terminal didn't open: \(error)" }
+            step("Opened it in Terminal as \(to.displayName)")
+        case .restartApp where result.appRecordPath != nil:
+            await quitDesktop(to)
+            openDesktop(to)
+            step("Restarted Claude \(to.displayName): it's in the Code sidebar")
+        case .restartApp:
+            step("Claude \(to.displayName) has no Code tab sessions yet, so it can't list it: open it in Terminal")
+        case .later:
+            if result.appRecordPath != nil { step("It shows in Claude \(to.displayName) the next time that app starts") }
+        }
+        refreshProfiles()
+        return nil
+    }
+
+    /// Quits a profile's Claude for Mac by its own processes, never another profile's.
+    func quitDesktop(_ p: ClaudeProfile) async {
         let pids = instances.filter { $0.profileID == p.id }.map(\.pid)
         for pid in pids { kill(pid, SIGTERM) }
         for _ in 0..<40 where pids.contains(where: { kill($0, 0) == 0 }) {
             try? await Task.sleep(for: .milliseconds(500))
         }
         try? await Task.sleep(for: .seconds(1))
-        openDesktop(p)
     }
 }
+
+// MARK: - Window
 
 struct MoveSessionView: View {
     @Bindable var model: AppModel
@@ -96,10 +146,13 @@ struct MoveSessionView: View {
     @State private var toID = ""
     @State private var sessionID = ""
     @State private var after: AfterMove = .later
+    @State private var original: OriginalMode = .removeWhenClosed
     @State private var candidates: [MoveCandidate] = []
-    @State private var working = false
-    @State private var outcome: (ok: Bool, message: String)?
     @State private var confirmed = false
+    @State private var steps: [String] = []
+    @State private var working = false
+    @State private var failure: String?
+    @State private var finished = false
 
     private var profiles: [ClaudeProfile] { model.profiles.filter { $0.code != nil } }
     private var from: ClaudeProfile? { profiles.first { $0.id == fromID } }
@@ -107,93 +160,156 @@ struct MoveSessionView: View {
     private var session: MoveCandidate? { candidates.first { $0.cliSessionId == sessionID } }
 
     var body: some View {
-        Form {
-            Section {
-                Picker("From", selection: $fromID) {
-                    ForEach(profiles) { Text($0.displayName).tag($0.id) }
-                }
-                Picker("Session", selection: $sessionID) {
-                    if candidates.isEmpty { Text("No Code sessions").tag("") }
-                    ForEach(candidates) { c in
-                        Text("\(c.title)  ·  \((c.cwd as NSString).lastPathComponent)").tag(c.cliSessionId)
-                    }
-                }
-                .disabled(candidates.isEmpty)
-                if let s = session, let f = from { sessionFacts(s, f) }
-                Picker("To", selection: $toID) {
-                    ForEach(profiles.filter { $0.id != fromID }) { p in
-                        Text(budgetLabel(p)).tag(p.id)
-                    }
-                }
-            }
-            if let t = to {
-                Section("Then") {
-                    Picker("", selection: $after) {
-                        let n = model.liveSessions(of: t).count
-                        Text("Restart Claude \(t.displayName) so it shows in the Code sidebar\(n > 0 ? " (stops its \(n) session\(n == 1 ? "" : "s") for a moment)" : "")")
-                            .tag(AfterMove.restartApp)
-                        Text("Open it in Terminal as \(t.displayName)").tag(AfterMove.terminal)
-                        Text("Nothing now: it shows after Claude \(t.displayName) next restarts").tag(AfterMove.later)
-                    }
-                    .pickerStyle(.radioGroup).labelsHidden()
-                }
-                Section {
-                    Toggle(isOn: $confirmed) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("The whole conversation moves to \(t.displayName)")
-                            Text("Code, files and data it holds will be read by that account and its organization. Check that the owner of this work allows it.")
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .toggleStyle(.checkbox)
-                }
-            }
-            if let o = outcome {
-                Text(o.message).foregroundStyle(o.ok ? .green : .red).fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Spacer()
-                Button(outcome?.ok == true ? "Done" : "Cancel") { dismissWindow(id: "move-session") }
-                Button("Move Session") { move() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(working || session == nil || to == nil || !confirmed || outcome?.ok == true)
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            if working || finished { progress } else { form }
         }
-        .formStyle(.grouped)
-        .frame(width: 540, height: 600)
+        .padding(20)
+        .frame(width: 540)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear(perform: start)
         .onChange(of: fromID) { reload() }
-        .onChange(of: model.moveRequest) { start() }
+        .onChange(of: model.moveRequest) { if model.moveRequest != nil { start() } }
     }
 
-    @ViewBuilder
-    private func sessionFacts(_ s: MoveCandidate, _ f: ClaudeProfile) -> some View {
+    // MARK: Form
+
+    @ViewBuilder private var form: some View {
+        if let s = session, let f = from {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Move \u{201C}\(s.title)\u{201D}").font(.title3.weight(.semibold))
+                Text(facts(s, f)).font(.callout).foregroundStyle(.secondary)
+            }
+        } else {
+            Text("Move a session").font(.title3.weight(.semibold))
+        }
+
+        HStack(spacing: 10) {
+            Picker("", selection: $fromID) { ForEach(profiles) { Text($0.displayName).tag($0.id) } }
+                .labelsHidden().fixedSize()
+            Image(systemName: "arrow.right").foregroundStyle(.secondary)
+            Picker("", selection: $toID) {
+                ForEach(profiles.filter { $0.id != fromID }) { Text(budgetLabel($0)).tag($0.id) }
+            }
+            .labelsHidden().fixedSize()
+            Spacer()
+        }
+        Picker("Session", selection: $sessionID) {
+            if candidates.isEmpty { Text("No Code sessions").tag("") }
+            ForEach(candidates) { c in Text("\(c.title)  ·  \((c.cwd as NSString).lastPathComponent)").tag(c.cliSessionId) }
+        }
+        .disabled(candidates.isEmpty)
+
+        if let s = session, let f = from, let t = to {
+            if let e = SessionMover.firstReplyCost(model.usageRecords(session: s.cliSessionId, in: f)) {
+                note("The first reply in \(t.displayName) reads the whole conversation again: about \(UsageFormat.tokens(e.tokens)) tokens, roughly \(UsageFormat.dollars(e.dollars)). Run /compact in the session first to make that smaller.")
+            }
+            Divider()
+            group("The original in \(f.displayName)") {
+                if s.appRecord != nil && model.desktopRunning(f) {
+                    let n = model.liveSessions(of: f).count
+                    option("Remove it now", "Claude \(f.displayName) restarts to drop it\(n > 0 ? "; its \(n) running session\(n == 1 ? "" : "s") stop for a moment" : ""). Not for the Claude you're chatting in.", .removeNow, $original)
+                    option("Remove it when Claude \(f.displayName) next closes", "It stays in the sidebar until then. Don't keep using it.", .removeWhenClosed, $original)
+                } else {
+                    option("Remove it", s.appRecord == nil ? "Stops it in its terminal; the history stays on disk." : "Claude \(f.displayName) isn't open, so it's removed right away.", .removeWhenClosed, $original)
+                }
+                option("Keep it", "Both copies stay. Use only one of them.", .keep, $original)
+            }
+            group("Then, in \(t.displayName)") {
+                let n = model.liveSessions(of: t).count
+                option("Show it when Claude \(t.displayName) next starts", "Nothing is interrupted.", .later, $after)
+                option("Restart Claude \(t.displayName) now", "It appears in the Code sidebar right away\(n > 0 ? "; \(n) running session\(n == 1 ? "" : "s") stop for a moment" : ""). Not for the Claude you're chatting in.", .restartApp, $after)
+                option("Open it in Terminal", "Continues right away with claude --resume, as \(t.displayName).", .terminal, $after)
+            }
+            Toggle(isOn: $confirmed) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("The whole conversation moves to \(t.displayName)").foregroundStyle(.red)
+                    Text("Code, files and data it holds will be read by that account and its organization. Check that the owner of this work allows it.")
+                        .font(.caption).foregroundStyle(.red.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.checkbox)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        }
+
+        HStack {
+            Spacer()
+            Button("Cancel") { dismissWindow(id: "move-session") }
+            Button("Move Session") { move() }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .disabled(session == nil || to == nil || !confirmed)
+        }
+    }
+
+    private func facts(_ s: MoveCandidate, _ f: ClaudeProfile) -> String {
         let rs = model.usageRecords(session: s.cliSessionId, in: f)
         let week = UsageTotals.of(rs.filter { $0.time >= UsageReport.weekStart() }).cost
-        let est = SessionMover.firstReplyCost(rs)
-        let live = model.liveSession(s.cliSessionId)
-        VStack(alignment: .leading, spacing: 3) {
-            Text("\(ProfileManager.tildify(s.cwd)) · \(UsageFormat.dollars(week)) this week\(live == nil ? "" : live?.status == "busy" ? " · working now" : " · open, idle")")
-            if let e = est {
-                Text("The first reply in the new account reads the whole conversation again: about \(UsageFormat.tokens(e.tokens)) tokens, roughly \(UsageFormat.dollars(e.dollars)). Run /compact in the session first to make that smaller.")
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text("Its tools and connectors will be the new account's. Claude's earlier private reasoning doesn't carry over; the conversation does.")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.caption).foregroundStyle(.secondary)
+        let live = model.liveSession(s.cliSessionId, in: f)
+        let state = live == nil ? "" : live?.status == "busy" ? " · working now" : " · open, idle"
+        return "\((s.cwd as NSString).lastPathComponent) · \(UsageFormat.dollars(week)) this week\(state)"
     }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.callout.weight(.semibold))
+            content()
+        }
+    }
+
+    private func option<T: Hashable>(_ title: String, _ detail: String, _ value: T, _ selection: Binding<T>) -> some View {
+        Button { selection.wrappedValue = value } label: {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: selection.wrappedValue == value ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(selection.wrappedValue == value ? Color.accentColor : .secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Progress
+
+    @ViewBuilder private var progress: some View {
+        Text(session.map { "Moving \u{201C}\($0.title)\u{201D}" } ?? "Moving").font(.title3.weight(.semibold))
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, s in
+                Label { Text(s) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+            }
+            if working { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Working…").foregroundStyle(.secondary) } }
+            if let f = failure {
+                Label(f, systemImage: "xmark.octagon.fill").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        HStack {
+            Spacer()
+            if failure != nil && !working { Button("Back") { steps = []; failure = nil; finished = false } }
+            Button("Done") { dismissWindow(id: "move-session") }.keyboardShortcut(.defaultAction).disabled(working)
+        }
+    }
+
+    // MARK: State
 
     private func budgetLabel(_ p: ClaudeProfile) -> String {
         guard let b = model.budgets[p.id] else { return p.displayName }
         let left = b - model.weekCost(of: p)
-        return "\(p.displayName)  (\(left > 0 ? "\(UsageFormat.dollars(left)) left this week" : "over budget"))"
+        return "\(p.displayName) (\(left > 0 ? "\(UsageFormat.dollars(left)) left this week" : "over budget"))"
     }
 
     private func start() {
-        outcome = nil; confirmed = false
+        steps = []; failure = nil; finished = false; working = false; confirmed = false
         let req = model.moveRequest
-        fromID = req?.from ?? fromID.nonEmpty ?? profiles.first?.id ?? ""
+        fromID = req?.from ?? (fromID.isEmpty ? profiles.first?.id ?? "" : fromID)
         reload(preselect: req?.session)
         model.moveRequest = nil
     }
@@ -203,23 +319,20 @@ struct MoveSessionView: View {
         candidates = model.moveCandidates(from: f)
         sessionID = preselect.flatMap { id in candidates.first { $0.cliSessionId == id }?.cliSessionId } ?? candidates.first?.cliSessionId ?? ""
         if toID == fromID || to == nil {
-            // Suggest the account with the most budget left, else the first other one.
             let others = profiles.filter { $0.id != fromID }
             toID = others.max { left($0) < left($1) }?.id ?? ""
         }
+        if original == .removeNow && !model.desktopRunning(f) { original = .removeWhenClosed }
     }
 
     private func left(_ p: ClaudeProfile) -> Double { (model.budgets[p.id] ?? 0) - model.weekCost(of: p) }
 
     private func move() {
         guard let s = session, let f = from, let t = to else { return }
-        working = true
+        working = true; steps = []; failure = nil
         Task {
-            outcome = await model.performMove(s, from: f, to: t, then: after)
-            working = false
-            if outcome?.ok == true { model.lastNotes = [outcome!.message] }
+            failure = await model.performMove(s, from: f, to: t, original: original, then: after) { steps.append($0) }
+            working = false; finished = true
         }
     }
 }
-
-private extension String { var nonEmpty: String? { isEmpty ? nil : self } }

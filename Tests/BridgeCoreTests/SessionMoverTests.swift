@@ -50,6 +50,11 @@ import Testing
         #expect(SessionMover.appSessions(of: b).map(\.title) == ["Shop (from Personal)"])
 
         #expect(throws: SessionMover.MoveError.self) { try SessionMover.move(cliSessionId: cli, appRecord: recPath, from: a, to: b) }
+
+        try SessionMover.archive(recordAt: recPath)
+        #expect(SessionMover.isArchived(recPath))
+        #expect(SessionMover.appSessions(of: a).isEmpty)
+        #expect(SessionMover.readJSON(recPath)?["title"] as? String == "Shop")
     }
 
     @Test func refusesUnknownRecordFormat() throws {

@@ -112,13 +112,22 @@ Menu bar → **Usage…** shows what Claude Code used in each account: today, th
 
 To spread spending, a Claude Code session can continue in another profile's account. Right-click a session in the menu → **Move to Another Account…**, or click **Move a Session…** on an account in Usage (it's highlighted when the account is near or over its weekly budget).
 
-The window shows where the session works, what it cost this week, and roughly what its first reply will cost in the new account, which has to read the whole conversation once (run `/compact` in the session first to make that smaller). Pick the account, tick that the conversation may move there, and choose what happens next:
+The window shows where the session works, what it cost this week, and roughly what its first reply will cost in the new account, which has to read the whole conversation once (run `/compact` in the session first to make that smaller). Pick the account, tick that the conversation may move there, then choose:
 
-- **Nothing now** (default): it appears in the other Claude for Mac the next time that app starts.
-- **Restart Claude <profile>**: quits that profile's Claude for Mac and opens it again, so the session shows in its Code sidebar. Its running sessions stop for a moment; Claude Bridge refuses while any of them is working. Don't pick this for the Claude you're chatting in.
-- **Open it in Terminal**: continues the session right away with `claude --resume`, in its folder, as the other account.
+**The original**
+- **Remove it now**: quits that profile's Claude for Mac, archives the session, and opens the app again. Its running sessions stop for a moment, and Claude Bridge refuses while any of them is working. Don't pick it for the Claude you're chatting in.
+- **Remove it when Claude <profile> next closes** (default): Claude for Mac keeps its list in memory and writes it back, so the session can only be archived while the app is closed. Claude Bridge does it as soon as it sees that app closed. Until then, don't use the original.
+- **Keep it**: both copies stay; use only one.
+- A terminal session is stopped instead (its history stays on disk).
 
-What happens on disk: the conversation's history file (and its subagents) is copied into the other account's `projects` folder, and a record is added to the other Claude for Mac's `claude-code-sessions` folder, titled "<name> (from <profile>)". Settings that belong to the old account (connectors, Remote Control, computer-use grants) are left out. The original stays where it was, so don't keep working in both. Claude Bridge checks the record's format first and moves nothing if Claude for Mac has changed it.
+**In the new account**
+- **Show it when Claude <profile> next starts** (default): nothing is interrupted.
+- **Restart Claude <profile> now**: it appears in the Code sidebar right away. Not for the Claude you're chatting in.
+- **Open it in Terminal**: continues right away with `claude --resume`, in its folder, as the other account.
+
+A moved session carries a small "from <profile>" badge in the menu once it runs.
+
+What happens on disk: the conversation's history file (and its subagents) is copied into the other account's `projects` folder, and a record titled "<name> (from <profile>)" is added to the other Claude for Mac's `claude-code-sessions` folder. Settings that belong to the old account (connectors, Remote Control, computer-use grants) are left out. Claude Bridge checks the record's format first and moves nothing if Claude for Mac has changed it.
 
 What carries over: the conversation, its files and tool results. What doesn't: the old account's tools and connectors, and Claude's earlier private reasoning (current models tie it to the account that produced it).
 
