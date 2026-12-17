@@ -118,7 +118,7 @@ struct JoinView: View {
                         if i == 2 { Spacer().frame(width: 8) }
                     }
                 }
-                .overlay(TextField("", text: $code).focused($focused).opacity(0.02))
+                .overlay(TextField("", text: $code).textFieldStyle(.plain).focusEffectDisabled().focused($focused).opacity(0.02))
                 .onTapGesture { focused = true }
                 if let error { Text("\(error) \(tries) tr\(tries == 1 ? "y" : "ies") left.").foregroundStyle(.red).font(.callout) }
                 Text("Pairs as soon as the sixth digit is right.").font(.caption).foregroundStyle(.secondary)

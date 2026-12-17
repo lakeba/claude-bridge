@@ -56,10 +56,11 @@ final class RelayService {
     @ObservationIgnored private var inviteClaimer: (id: String, name: String)?
     @ObservationIgnored private var joinCtx: (id: String, inviter: String, name: String, key: SymmetricKey, code: String)?
     @ObservationIgnored private var lastPresence = Date.distantPast
+    @ObservationIgnored private var keychainOK = false
     /// Home side: what to do with each transfer once it's ready (destination folder, profile).
     @ObservationIgnored private var incoming: [String: (pairID: String, dest: String, profile: String, remote: RemoteSession)] = [:]
 
-    var isConfigured: Bool { Backend.isConfigured }
+    var isConfigured: Bool { Backend.hasRelay }
     static var thisMacName: String { Host.current().localizedName ?? "This Mac" }
 
     init() {
@@ -82,6 +83,11 @@ final class RelayService {
 
     private func tick() async {
         guard let c = client else { return }
+        if !keychainOK { keychainOK = RelayKeychain.isAvailable() }
+        guard keychainOK else {
+            lastError = "Claude Bridge can't reach your keychain, where this Mac's pairing identity is kept. Quit it and open it again from Applications."
+            return
+        }
         do {
             if Date().timeIntervalSince(lastPresence) > 30 {
                 lastPresence = Date()
@@ -356,12 +362,16 @@ final class RelayService {
 
     private func localSessions() -> [RemoteSession] {
         guard let model else { return [] }
-        return localCandidates().prefix(40).map { c in
+        // Newest first across every profile, so no profile is crowded out.
+        let all = localCandidates().map { c -> RemoteSession in
             let live = c.profile.flatMap { model.liveSession(c.cliSessionId, in: $0) }
             return RemoteSession(cliSessionId: c.cliSessionId, title: c.title, cwd: c.cwd, profile: c.profile?.displayName ?? "",
                                  state: live == nil ? "inactive" : (live?.status == "busy" ? "busy" : "running"),
                                  lastActivity: SessionMover.modified(c.history), remoteControl: false)
         }
+        let active = all.filter { $0.state != "inactive" }
+        let inactive = all.filter { $0.state == "inactive" }.sorted { $0.lastActivity > $1.lastActivity }
+        return active + inactive.prefix(max(0, 80 - active.count))
     }
 
     // MARK: - Sending (the Mac that has the session)

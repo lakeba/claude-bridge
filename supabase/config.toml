@@ -8,7 +8,9 @@ site_url = "https://github.com/lakeba/claude-bridge"
 additional_redirect_urls = ["claudebridge://auth-callback"]
 
 [auth.external.apple]
-enabled = true
+# Turn on with its client id and secret to offer Sign in with Apple.
+enabled = false
 
 [auth.external.google]
-enabled = true
+# Turn on with its client id and secret to offer Google sign-in.
+enabled = false

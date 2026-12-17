@@ -475,7 +475,7 @@ public enum ProfileManager {
     /// may itself be started from a Claude Code session (with one of them set); whatever it opens
     /// must never inherit them, or a profile's Claude would run on another account's folder.
     public static func isClaudeSetting(_ name: String) -> Bool {
-        name.hasPrefix("CLAUDE") || name.hasPrefix("ANTHROPIC_") || name == "GH_CONFIG_DIR"
+        (name.hasPrefix("CLAUDE") && !name.hasPrefix("CLAUDE_BRIDGE_")) || name.hasPrefix("ANTHROPIC_") || name == "GH_CONFIG_DIR"
     }
 
     /// The environment without Claude settings.

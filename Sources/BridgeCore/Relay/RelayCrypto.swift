@@ -85,12 +85,22 @@ public enum RelayError: Error, CustomStringConvertible {
 public enum RelayKeychain {
     static let service = "Claude Bridge relay"
 
-    public static func write(_ account: String, _ value: String) {
+    /// Whether this process can use the login keychain. An app started outside the user's
+    /// session can't; then the relay must stop, not start over as a new device.
+    public static func isAvailable() -> Bool {
+        let probe = "probe-\(UUID().uuidString)"
+        guard write(probe, "1") else { return false }
+        defer { delete(probe) }
+        return read(probe) == "1"
+    }
+
+    @discardableResult
+    public static func write(_ account: String, _ value: String) -> Bool {
         delete(account)
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecValueData as String: Data(value.utf8),
                                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        SecItemAdd(q as CFDictionary, nil)
+        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
     public static func read(_ account: String) -> String? {

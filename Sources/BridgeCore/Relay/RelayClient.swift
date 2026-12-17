@@ -83,7 +83,7 @@ public actor RelayClient {
         return data
     }
 
-    func json(_ data: Data) throws -> Any { data.isEmpty ? [] : try JSONSerialization.jsonObject(with: data) }
+    func json(_ data: Data) throws -> Any { data.isEmpty ? [] : try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) }
 
     public func rpc(_ name: String, _ params: [String: Any]) async throws -> Any {
         try json(try await call("POST", "rest/v1/rpc/\(name)", body: params))

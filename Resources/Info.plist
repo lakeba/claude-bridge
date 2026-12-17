@@ -46,8 +46,10 @@
 	<key>SUScheduledCheckInterval</key>
 	<integer>21600</integer>
 	<key>SupabaseAnonKey</key>
-	<string></string>
+	<string>sb_publishable_T4sfzKCLXjMD591QWo5QnQ_UaoKAxCf</string>
+	<key>SupabaseSignIn</key>
+	<false/>
 	<key>SupabaseURL</key>
-	<string></string>
+	<string>https://lbkfmkfbytreuuppqxxc.supabase.co</string>
 </dict>
 </plist>

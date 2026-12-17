@@ -18,7 +18,10 @@ enum Backend {
         if let v = ProcessInfo.processInfo.environment[env], !v.isEmpty { return v }
         return (Bundle.main.object(forInfoDictionaryKey: key) as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
-    static var isConfigured: Bool { url != nil && anonKey != nil }
+    /// The relay between paired Macs needs only the project.
+    static var hasRelay: Bool { url != nil && anonKey != nil }
+    /// Sign-in also needs its providers set up, so it has its own switch (Info.plist SupabaseSignIn).
+    static var isConfigured: Bool { hasRelay && (Bundle.main.object(forInfoDictionaryKey: "SupabaseSignIn") as? Bool ?? false) }
     static let callbackScheme = "claudebridge"
     static let redirect = "claudebridge://auth-callback"
 }
