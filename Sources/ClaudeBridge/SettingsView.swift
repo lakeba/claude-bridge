@@ -96,7 +96,7 @@ struct ProfilesTab: View {
             VStack(spacing: 0) {
                 List(model.profiles, selection: $selection) { p in
                     HStack(spacing: 8) {
-                        ProfileBadge(profile: p, account: model.accounts[p.id], size: 20)
+                        ProfileBadge(profile: p, account: model.accounts[p.id], photo: model.photos[p.id], size: 20)
                         VStack(alignment: .leading) {
                             Text(p.displayName)
                             Text(p.isDefault ? "Stock install" : p.type).font(.caption).foregroundStyle(.secondary)
@@ -163,6 +163,7 @@ private struct ProfileDetail: View {
                 }
             }
             Section(profile.displayName) {
+                PhotoRow(model: model, profile: profile)
                 if let a = model.accounts[profile.id] {
                     LabeledContent("Claude account") {
                         VStack(alignment: .trailing, spacing: 1) {
@@ -224,6 +225,56 @@ private struct ProfileDetail: View {
             ForEach(model.lastNotes, id: \.self) { Text("• \($0)").font(.caption) }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The profile's picture: choose a file, or drop an image (file or picture) on the badge.
+private struct PhotoRow: View {
+    @Bindable var model: AppModel
+    let profile: ClaudeProfile
+    @State private var targeted = false
+
+    var body: some View {
+        LabeledContent("Photo") {
+            HStack(spacing: 10) {
+                if model.photos[profile.id] != nil {
+                    Button("Remove") { model.removePhoto(for: profile) }
+                }
+                Button("Choose…") { choose() }
+                ProfileBadge(profile: profile, account: model.accounts[profile.id], photo: model.photos[profile.id], size: 44)
+                    .overlay(Circle().stroke(targeted ? Color.accentColor : Color.clear, lineWidth: 3))
+                    .help("Drop an image here, or click Choose…")
+                    .onDrop(of: [.fileURL, .image], isTargeted: $targeted) { providers in drop(providers) }
+            }
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a photo for \(profile.displayName)"
+        activateApp()
+        if panel.runModal() == .OK, let url = panel.url { model.setPhoto(from: url, for: profile) }
+    }
+
+    private func drop(_ providers: [NSItemProvider]) -> Bool {
+        guard let p = providers.first else { return false }
+        if p.canLoadObject(ofClass: NSURL.self) {
+            _ = p.loadObject(ofClass: NSURL.self) { url, _ in
+                guard let url = url as? URL else { return }
+                Task { @MainActor in model.setPhoto(from: url, for: profile) }
+            }
+            return true
+        }
+        if p.canLoadObject(ofClass: NSImage.self) {
+            _ = p.loadObject(ofClass: NSImage.self) { image, _ in
+                guard let image = image as? NSImage else { return }
+                Task { @MainActor in model.setPhoto(image, for: profile) }
+            }
+            return true
+        }
+        return false
     }
 }
 

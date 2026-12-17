@@ -104,7 +104,7 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Profiles").padding(.horizontal, 10)
             ForEach(model.profiles) { p in
-                ProfileRow(profile: p, account: model.accounts[p.id], status: model.statuses[p.id] ?? ProfileStatus(),
+                ProfileRow(profile: p, account: model.accounts[p.id], photo: model.photos[p.id], status: model.statuses[p.id] ?? ProfileStatus(),
                            sessions: model.snapshot.sessions.filter { $0.accountID == p.sessionsDir }.count,
                            openDesktop: { model.openDesktop(p) },
                            openTerminal: { model.openTerminal(p) })
@@ -296,6 +296,7 @@ struct SectionTitle: View {
 struct ProfileRow: View {
     let profile: ClaudeProfile
     let account: AccountInfo?
+    let photo: NSImage?
     let status: ProfileStatus
     let sessions: Int
     let openDesktop: () -> Void
@@ -303,7 +304,7 @@ struct ProfileRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ProfileBadge(profile: profile, account: account, size: 32)
+            ProfileBadge(profile: profile, account: account, photo: photo, size: 32)
                 .overlay(alignment: .bottomTrailing) {
                     if status.desktopRunning {
                         Circle().fill(.green).frame(width: 8, height: 8)

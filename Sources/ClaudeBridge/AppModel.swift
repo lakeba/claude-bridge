@@ -18,6 +18,7 @@ final class AppModel {
     var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
     var instances: [DesktopInstance] = []
     var accounts: [String: AccountInfo] = [:]
+    var photos: [String: NSImage] = [:]
     let updater = Updater()
     /// Replies already seen in the Messages window.
     var readInboxCount = 0
@@ -81,6 +82,7 @@ final class AppModel {
         let ps = ProfileManager.runningCommands()
         instances = DesktopInstances.find(in: ps, profiles: profiles)
         accounts = Dictionary(uniqueKeysWithValues: profiles.compactMap { p in AccountInfo.read(for: p).map { (p.id, $0) } })
+        if photos.isEmpty { photos = ProfilePhotos.load(profiles.map(\.id)) }
         let shared = DesktopInstances.sharedAccounts(profiles)
         var st: [String: ProfileStatus] = [:]
         for p in profiles {
@@ -143,6 +145,21 @@ final class AppModel {
             if !p.isDefault, !ProfileManager.launcherUsesCLIHelper(p) { try ProfileManager.ensureCopy(p) }
             try ProfileManager.openDesktop(p)
         }
+    }
+
+    func setPhoto(_ image: NSImage, for p: ClaudeProfile) {
+        do { photos[p.id] = try ProfilePhotos.save(image, for: p.id); lastError = nil }
+        catch { lastError = error.localizedDescription }
+    }
+
+    func setPhoto(from url: URL, for p: ClaudeProfile) {
+        guard let image = NSImage(contentsOf: url) else { lastError = "\(url.lastPathComponent) is not an image."; return }
+        setPhoto(image, for: p)
+    }
+
+    func removePhoto(for p: ClaudeProfile) {
+        ProfilePhotos.remove(p.id)
+        photos[p.id] = nil
     }
 
     func adoptCopy(_ p: ClaudeProfile) {
