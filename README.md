@@ -1,59 +1,156 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="Claude Bridge icon">
+  <img src="docs/icon.png" width="120" alt="Claude Bridge icon">
 </p>
 
 <h1 align="center">Claude Bridge</h1>
 
 <p align="center">
-  <b>All your Claude accounts on one Mac. Side by side. Talking to each other.</b><br>
-  A tiny menu bar app for people who use Claude for work, for themselves, and for clients.
+  <b>One mind. Many Claudes. Every account.</b><br>
+  Run Claude across all your accounts, in Claude Desktop and in the terminal, at the same time,<br>
+  and orchestrate them as one team from a single plan.
 </p>
 
 <p align="center">
-  macOS 14+ · Apple silicon &amp; Intel · Claude Desktop &amp; Claude Code
+  macOS 14+ · Apple silicon &amp; Intel · Claude Desktop · Claude Code · menu bar app
+</p>
+
+<p align="center">
+  <img src="docs/orchestra.gif" width="820" alt="One lead session sends tasks through Claude Bridge to Claude sessions in four accounts, and the results flow back">
 </p>
 
 ---
 
-## Stop signing out
+## The idea
 
-Your work account is in one window and your personal account in another. A client's account needs a third. Claude only knows one account at a time, so you sign out, sign in, lose your place, and start again.
+A single Claude conversation is powerful. **A team of Claudes working on one plan is a different league.**
 
-**Claude Bridge gives every account its own Claude**: its own sign-in, chats, settings, skills and tools. They all run at the same time, one click away in your menu bar.
+Picture the shape of real work. One Claude researches in your work account, another builds the feature in your personal account, a third runs the tests against a client's environment, and a fourth reviews and writes it up. All of them run at once, each with its own context, tools and permissions. They report to **one lead**: you, and a lead Claude session that holds the plan.
 
-## What you get
+Until now, that hit a wall. Claude knows one account at a time, and Claude Code sessions can only talk to sessions in the **same** account. Claude Bridge removes both limits:
 
-### 🧑‍💼 One profile per account
-Create a profile in seconds: give it a name, pick Claude Desktop, Claude Code or both, and you're done. Each profile is fully separate, so nothing leaks between work and personal: not chats, not memory, not `CLAUDE.md`, not sign-ins.
+1. **Every account runs side by side,** each in its own Claude Desktop and its own Claude Code, fully separate and all open at once.
+2. **Every session can reach every other,** across accounts and apps, through one bridge that you control.
 
-<p align="center"><img src="docs/new-profile.png" width="460" alt="Creating a new profile"></p>
+```mermaid
+flowchart LR
+    you(["🧠 You<br/>vision & decisions"]) --> lead["Lead session<br/>holds the plan"]
+    lead <--> bridge{{"🌉 Claude Bridge<br/>routes across accounts"}}
 
-### 🎨 Tell them apart at a glance
-Give each profile its own colour. Its Claude icon in the Dock is tinted to match, and the Claude Bridge menu bar icon shows a coloured dot for every account that's open.
+    subgraph work ["💼 Work account"]
+        w1["Claude Desktop<br/>research & docs"]
+        w2["Claude Code<br/>backend"]
+    end
+    subgraph personal ["🏠 Personal account"]
+        p1["Claude Code<br/>builds the feature"]
+    end
+    subgraph client ["🤝 Client account"]
+        c1["Claude Code<br/>runs the tests"]
+        c2["Claude Desktop<br/>client-facing notes"]
+    end
 
-<p align="center"><img src="docs/menubar-dots.png" width="180" alt="Menu bar icon with a dot per open profile"></p>
+    bridge <--> w1 & w2
+    bridge <--> p1
+    bridge <--> c1 & c2
 
-### 🌉 Let your Claude sessions talk across accounts
-Claude Code sessions can already message each other, but only within one account. Claude Bridge connects them **across accounts**: your work session can ask your personal one for something and get the answer back. You decide exactly which sessions may talk.
+    classDef hub fill:#c9643c,color:#fff,stroke:#a44f2e;
+    classDef mind fill:#fff4ec,stroke:#c9643c,color:#3a2a22;
+    class bridge hub;
+    class you,lead mind;
+```
 
-### ✉️ Message any session from the menu bar
-Send a note to any running Claude Code session, in any account, and read its reply right in Claude Bridge, with a notification when it answers.
+## Why it matters
 
-### 🛟 It looks after the fiddly parts
-- **Right account, every time.** Open a profile from the Dock or Spotlight the "wrong" way and Claude Bridge quietly reopens it on the right account.
-- **Account checks.** It warns you if two profiles are signed in to the same Claude account.
-- **Claude updates.** Each profile's copy of Claude is kept up to date for you.
-- **Claude Bridge updates.** The app updates itself, and checks every update's signature before installing it.
+**Parallel, not sequential.** One session does one thing at a time. A coordinated team does the whole job at once, and the lead only waits for the slowest piece.
 
-### 🤝 Plays well with claude-multiprofile
-Already using [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile)? Your profiles show up right away. Both tools share the same files, so you can use either, or both.
+```mermaid
+gantt
+    title Illustrative: the same feature, one session vs. an orchestrated team
+    dateFormat HH:mm
+    axisFormat %H:%M
+    section One session
+    Research            :a1, 09:00, 60m
+    Build               :a2, after a1, 90m
+    Test                :a3, after a2, 45m
+    Review & write-up   :a4, after a3, 45m
+    section Orchestrated
+    Plan (lead)                     :b0, 09:00, 15m
+    Research (Work · Desktop)       :b1, after b0, 60m
+    Build (Personal · Code)         :b2, after b0, 90m
+    Test as it lands (Client · Code):b3, 09:45, 75m
+    Review (Team · Desktop)         :b4, 10:30, 30m
+```
+
+*The timings are an example, not a benchmark: how much faster depends on how parallel the work is.*
+
+**Right context, right account.** Each account keeps its own knowledge, connectors, MCP servers, skills, GitHub login and billing. Work data stays in work, client data stays with the client, and **no context leaks**. The lead coordinates through messages, not by mixing everything into one chat.
+
+**Every surface in play.** Claude Desktop for research, documents and connectors. Claude Code in the terminal for code, tests and automation. Both, in every account, all talking.
+
+## How a request flows
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor You
+    participant Lead as Lead session<br/>(Personal · Claude Code)
+    participant Bridge as 🌉 Claude Bridge
+    participant Work as Work · Claude Desktop
+    participant Client as Client · Claude Code
+
+    You->>Lead: "Ship the export feature"
+    Lead->>Bridge: @Research: what does the API allow?
+    Lead->>Bridge: @Tests: run the suite on the client's staging
+    par Fan out
+        Bridge->>Work: task (from "Lead" in personal)
+        Bridge->>Client: task (from "Lead" in personal)
+    end
+    Work-->>Bridge: findings
+    Client-->>Bridge: 2 failures, details attached
+    Bridge-->>Lead: replies, routed back automatically
+    Lead->>You: plan, results, decision needed
+```
+
+You stay in charge: sessions only talk if **you** tick them as allowed, and Claude Code never treats a message from another session as your approval.
+
+## Everything in the box
+
+| | |
+|---|---|
+| 🧑‍💼 **Profiles** | One per account, for Claude Desktop, Claude Code or both. Created in seconds; fully isolated sign-in, chats, settings, memory, skills and tools. |
+| 🌉 **The bridge** | Sessions in different accounts message each other with Claude Code's own `SendMessage`: `@Session name: …`, and replies come back by themselves. |
+| ✉️ **Message any session** | Write to any running session from the menu bar and read its reply there, with a notification. |
+| 🎨 **Colours** | Each profile gets a tinted Claude icon in the Dock, and the menu bar shows a coloured dot for every account that's open. |
+| 🛟 **Right account, always** | A profile opened the wrong way is reopened on the right account automatically; two profiles signed in to the same account trigger a warning. |
+| 🔄 **Always current** | Each profile's copy of Claude is kept up to date, and Claude Bridge updates itself, checking every update's signature. |
+| 🔒 **Safe by default** | Per-account allow lists, rate limits, loop protection, a version guard, and logs that record who talked to whom, never what was said. |
+| 🤝 **claude-multiprofile compatible** | Shares its files with [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile): profiles made in either tool work in both. |
+
+## What people orchestrate
+
+```mermaid
+mindmap
+  root((One plan,<br/>many Claudes))
+    Software
+      Build in one account, test in another
+      A reviewer session that never wrote the code
+      Migrations across client repos
+    Consulting
+      One session per client, one lead across them
+      Client data stays in the client's account
+    Research
+      Parallel deep dives, merged by the lead
+      Desktop connectors + Code analysis
+    Operations
+      Monitors that report to a lead
+      Runbooks executed in the right account
+```
 
 ## Free and Pro
 
 | | Free | Pro |
 |---|:---:|:---:|
 | Profiles for Claude Desktop & Claude Code | Default + 1 | Unlimited |
-| Dock colours, menu bar dots | ✓ | ✓ |
+| Dock colours and menu bar dots | ✓ | ✓ |
 | Bridge between accounts | 2 accounts | Unlimited |
 | Message any session from the menu bar | | ✓ |
 | Automatic updates | ✓ | ✓ |
@@ -62,7 +159,7 @@ Pro is coming soon. Builds that aren't linked to an account have every feature u
 
 ## Install
 
-1. Download **Claude-Bridge-<version>.dmg** from the [latest release](https://github.com/lakeba/claude-bridge/releases/latest).
+1. Download **Claude-Bridge-&lt;version&gt;.dmg** from the [latest release](https://github.com/lakeba/claude-bridge/releases/latest).
 2. Open it and drag **Claude Bridge** to **Applications**.
 3. Open it. Its icon appears in the menu bar, at the top right of your screen.
 
@@ -70,13 +167,16 @@ Pro is coming soon. Builds that aren't linked to an account have every feature u
 
 > **First launch:** until public builds are notarized by Apple, macOS asks you to confirm the app once. The installer window shows how: **System Settings → Privacy & Security → Open Anyway**.
 
+Then: **New Profile…** for each account, sign in once in each, tick the sessions that may talk, and give your lead session its first plan.
+
 Prefer to build it yourself? `scripts/build-app.sh --install`
 
 ## Good to know
 
-- **Unofficial.** Claude Bridge is an independent tool, not made by or affiliated with Anthropic. It uses Claude's own supported options to keep accounts separate. The bridge between sessions relies on parts of Claude Code that aren't documented, so it **pauses itself** when it sees a Claude Code version it hasn't checked.
-- **Private by design.** Your chats and sign-ins never pass through Claude Bridge. Messages between your sessions stay on your Mac, and the log records only who wrote to whom, never what was said.
+- **Unofficial.** Claude Bridge is an independent tool, not made by or affiliated with Anthropic. It keeps accounts apart with Claude's own supported options. The bridge relies on parts of Claude Code that aren't documented, so it **pauses itself** when it sees a Claude Code version it hasn't checked.
+- **Private by design.** Your chats and sign-ins never pass through Claude Bridge. Messages between your sessions stay on your Mac.
 - **Your Claude is untouched.** Claude Bridge never edits Claude itself. Profiles live alongside your existing setup.
+- **You're the conductor.** Sessions only talk when you allow them, each keeps its own permission settings, and messages are never treated as your consent.
 
 ## Learn more
 
