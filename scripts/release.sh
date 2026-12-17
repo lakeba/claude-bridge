@@ -69,14 +69,25 @@ if [ -n "$PUBLIC_BASE_URL" ]; then
   </channel>
 </rss>
 XML
+  # First-open steps on the page, only while builds are not notarized.
+  STEPS=""
+  if ! codesign -dvv "build.noindex/Claude Bridge.app" 2>&1 | grep -q "Authority=Developer ID Application" || [ -z "$NOTARY_PROFILE" ]; then
+    STEPS='<h2>Opening it the first time</h2><ol>
+<li>Open the DMG and drag <b>Claude Bridge</b> to <b>Applications</b>.</li>
+<li>Open Claude Bridge. If macOS says it was &ldquo;Not Opened&rdquo;, click <b>Done</b>.</li>
+<li>Open <b>System Settings &rarr; Privacy &amp; Security</b>, scroll to &ldquo;Claude Bridge was blocked&rdquo; and click <b>Open Anyway</b>, then confirm.</li>
+<li>Claude Bridge appears in the menu bar at the top right of your screen.</li></ol>'
+  fi
   cat > "$SITE/index.html" <<HTML
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Claude Bridge</title><style>body{font:16px -apple-system,system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:0 24px;color:#222}
 a.b{display:inline-block;background:#c8643c;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600}
-small{color:#777}</style></head><body><h1>Claude Bridge</h1>
+small{color:#777} h2{font-size:18px;margin-top:2.2em} li{margin:.4em 0}</style></head><body><h1>Claude Bridge</h1>
 <p>Run several Claude accounts side by side on your Mac, and let their Claude Code sessions talk to each other.</p>
 <p><a class="b" href="Claude-Bridge.dmg">Download for macOS</a></p>
-<p><small>Version $VERSION · macOS 14 or later · Apple silicon and Intel</small></p></body></html>
+<p><small>Version $VERSION · macOS 14 or later · Apple silicon and Intel</small></p>
+$STEPS
+</body></html>
 HTML
   echo "Website files in $SITE: upload them to $PUBLIC_BASE_URL"
 fi

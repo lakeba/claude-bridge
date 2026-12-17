@@ -30,13 +30,48 @@ else
   echo "Not notarizing: needs a Developer ID Application signature (now: ${AUTH:-ad hoc}) and NOTARY_PROFILE."
 fi
 
-# 2. The DMG: the app and a link to /Applications.
+# 2. The DMG: the app and a link to /Applications, in a laid-out window with a background
+#    that shows the drag and, for builds that are not notarized, how to get past the first-open block.
+NOTARIZED=""
+[[ "$AUTH" == "Developer ID Application"* && -n "${NOTARY_PROFILE:-}" ]] && NOTARIZED=notarized
 STAGE="$(mktemp -d)"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-rm -f "$DMG"
-hdiutil create -volname "Claude Bridge" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+mkdir "$STAGE/.background"
+swift scripts/make-dmg-background.swift "$STAGE/.background/background.png" $NOTARIZED >/dev/null
+HEIGHT=$([ -n "$NOTARIZED" ] && echo 360 || echo 460)
+
+RW="build.noindex/rw.dmg"
+rm -f "$RW" "$DMG"
+hdiutil detach "/Volumes/Claude Bridge" -force >/dev/null 2>&1 || true
+hdiutil create -volname "Claude Bridge" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
 rm -rf "$STAGE"
+hdiutil attach -readwrite -noverify -noautoopen "$RW" >/dev/null
+osascript <<OSA || echo "Window layout skipped (Finder automation not allowed); the DMG still works."
+tell application "Finder"
+  tell disk "Claude Bridge"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set bounds of container window to {200, 120, 840, $((120 + HEIGHT + 28))}
+    set opts to the icon view options of container window
+    set arrangement of opts to not arranged
+    set icon size of opts to 96
+    set text size of opts to 13
+    set background picture of opts to file ".background:background.png"
+    set position of item "Claude Bridge.app" of container window to {160, 150}
+    set position of item "Applications" of container window to {480, 150}
+    update without registering applications
+    delay 1
+    close
+  end tell
+end tell
+OSA
+sync
+hdiutil detach "/Volumes/Claude Bridge" >/dev/null 2>&1 || hdiutil detach "/Volumes/Claude Bridge" -force >/dev/null
+hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
+rm -f "$RW"
 if [[ "$AUTH" == "Developer ID Application"* ]]; then
   codesign --force --timestamp --sign "${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -m1 "Developer ID Application" | awk '{print $2}')}" "$DMG"
   notarize "$DMG" && xcrun stapler staple "$DMG" || true
