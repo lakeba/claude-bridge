@@ -13,6 +13,8 @@ public struct SessionRecord: Hashable, Identifiable, Sendable {
     public var kind: String?
     /// The registry entry has every field the bridge relies on.
     public var hasRequiredFields = true
+    /// Claude Code's id for the conversation (the name of its history file).
+    public var sessionId: String?
 
     public var id: String { "\(accountID)#\(pid)" }
 
@@ -68,6 +70,7 @@ public enum Registry {
                 status: obj["status"] as? String,
                 kind: obj["kind"] as? String))
             out[out.count - 1].hasRequiredFields = requiredKeys.allSatisfy { obj[$0] != nil }
+            out[out.count - 1].sessionId = obj["sessionId"] as? String
         }
         return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }

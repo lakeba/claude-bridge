@@ -108,6 +108,20 @@ Menu bar → **Usage…** shows what Claude Code used in each account: today, th
 - **Weekly budgets.** Set an estimated dollar budget per account; the week runs Monday to Sunday, and a notification arrives at 80% and at 100%.
 - **Export.** The ••• menu saves the last 30 days as CSV: one line per day, account, project and model.
 
+## Moving a session to another account
+
+To spread spending, a Claude Code session can continue in another profile's account. Right-click a session in the menu → **Move to Another Account…**, or click **Move a Session…** on an account in Usage (it's highlighted when the account is near or over its weekly budget).
+
+The window shows where the session works, what it cost this week, and roughly what its first reply will cost in the new account, which has to read the whole conversation once (run `/compact` in the session first to make that smaller). Pick the account, tick that the conversation may move there, and choose what happens next:
+
+- **Nothing now** (default): it appears in the other Claude for Mac the next time that app starts.
+- **Restart Claude <profile>**: quits that profile's Claude for Mac and opens it again, so the session shows in its Code sidebar. Its running sessions stop for a moment; Claude Bridge refuses while any of them is working. Don't pick this for the Claude you're chatting in.
+- **Open it in Terminal**: continues the session right away with `claude --resume`, in its folder, as the other account.
+
+What happens on disk: the conversation's history file (and its subagents) is copied into the other account's `projects` folder, and a record is added to the other Claude for Mac's `claude-code-sessions` folder, titled "<name> (from <profile>)". Settings that belong to the old account (connectors, Remote Control, computer-use grants) are left out. The original stays where it was, so don't keep working in both. Claude Bridge checks the record's format first and moves nothing if Claude for Mac has changed it.
+
+What carries over: the conversation, its files and tool results. What doesn't: the old account's tools and connectors, and Claude's earlier private reasoning (current models tie it to the account that produced it).
+
 ## Doctor
 
 Menu bar → **Doctor…** checks the whole setup and shows each result as ✓ fine, ⓘ for your information, ⚠︎ worth a look, or ✗ needs fixing:

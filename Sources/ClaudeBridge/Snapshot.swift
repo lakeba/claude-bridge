@@ -42,6 +42,7 @@ enum Snapshot {
             ("messages", AnyView(MessagesView(model: model))),
             ("doctor", AnyView(DoctorView(model: model))),
             ("usage", AnyView(UsageView(model: model).frame(width: 640, height: 900))),
+            ("move-session", AnyView(MoveSessionView(model: model))),
         ]
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         // The menu bar icon, on a light and a dark strip.

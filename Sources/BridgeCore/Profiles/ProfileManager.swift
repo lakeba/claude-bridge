@@ -129,7 +129,7 @@ public enum ProfileManager {
     }
 
     /// Opens a Terminal window running Claude Code in this profile.
-    public static func openTerminal(_ p: ClaudeProfile) throws {
+    public static func openTerminal(_ p: ClaudeProfile, resume sessionID: String? = nil, in folder: String? = nil) throws {
         guard let c = p.code else { return }
         let dir = fm.temporaryDirectory.appendingPathComponent("ClaudeBridge", isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -137,7 +137,8 @@ public enum ProfileManager {
         var script = "#!/bin/zsh -li\n"
         if !p.isDefault { script += "export CLAUDE_CONFIG_DIR=\(shellQuote(c.configDir))\n" }
         if let gh = c.ghConfigDir { script += "export GH_CONFIG_DIR=\(shellQuote(gh))\n" }
-        script += "cd ~\nclear\nclaude\n"
+        script += "cd \(folder.map(shellQuote) ?? "~")\nclear\n"
+        script += sessionID.map { "claude --resume \(shellQuote($0))\n" } ?? "claude\n"
         try script.write(to: file, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
         _ = run("/usr/bin/open", ["-a", "Terminal", file.path])

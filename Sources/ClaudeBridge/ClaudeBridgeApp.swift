@@ -23,6 +23,12 @@ struct ClaudeBridgeApp: App {
         }
         .windowResizability(.contentSize)
 
+        Window("Move Session", id: "move-session") {
+            MoveSessionView(model: delegate.model)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+
         Window("Usage", id: "usage") {
             UsageView(model: delegate.model)
         }

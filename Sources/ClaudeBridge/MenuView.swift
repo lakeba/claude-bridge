@@ -217,6 +217,15 @@ struct MenuView: View {
                 .toggleStyle(.checkbox).labelsHidden()
         }
         .padding(.leading, 14)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let p = model.profiles.first(where: { $0.sessionsDir == s.accountID }), s.sessionId != nil {
+                Button("Move to Another Account…") {
+                    model.moveRequest = MoveRequest(from: p.id, session: s.sessionId)
+                    openWindow(id: "move-session"); activateApp()
+                }
+            }
+        }
     }
 
     // MARK: Inbox

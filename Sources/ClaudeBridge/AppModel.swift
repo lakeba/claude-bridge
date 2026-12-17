@@ -34,6 +34,8 @@ final class AppModel {
     /// Claude Code usage per profile id (see UsageView.swift).
     var usage: [String: [UsageRecord]] = [:]
     var usageLoading = false
+    /// Set before opening the Move Session window, to preselect a session.
+    var moveRequest: MoveRequest?
     var usageUpdatedAt: Date?
     @ObservationIgnored let usageScanner = UsageScanner()
     @ObservationIgnored var lastUsageScan = Date.distantPast
@@ -356,4 +358,9 @@ final class AppModel {
         default: return "point.3.filled.connected.trianglepath.dotted"
         }
     }
+}
+
+struct MoveRequest: Equatable {
+    var from: String
+    var session: String?
 }

@@ -204,6 +204,19 @@ struct AccountUsageCard: View {
                 Spacer()
             }
             budget
+            if let b = model.budgets[profile.id], model.weekCost(of: profile) >= b * 0.8, model.usageProfiles.count > 1 {
+                HStack {
+                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(.orange)
+                    Text(model.weekCost(of: profile) >= b ? "Over this week's budget. Move a busy session to another account?" : "Near this week's budget. Move a busy session to another account?")
+                        .font(.callout)
+                    Spacer()
+                    moveButton
+                }
+                .padding(8)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+            } else if model.usageProfiles.count > 1 {
+                HStack { Spacer(); moveButton.controlSize(.small) }
+            }
             if !projects.isEmpty {
                 Divider()
                 Text("Projects").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -249,6 +262,15 @@ struct AccountUsageCard: View {
             }
         }
         .help("Estimated dollars a week, Monday to Sunday. You get a notification at 80% and at 100%.")
+    }
+
+    @Environment(\.openWindow) private var openWindow
+
+    private var moveButton: some View {
+        Button("Move a Session…") {
+            model.moveRequest = MoveRequest(from: profile.id, session: nil)
+            openWindow(id: "move-session"); activateApp()
+        }
     }
 
     private func stat(_ label: String, _ n: Int) -> some View {
