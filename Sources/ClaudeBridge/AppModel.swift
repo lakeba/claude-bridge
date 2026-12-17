@@ -34,6 +34,8 @@ final class AppModel {
     /// Claude Code usage per profile id (see UsageView.swift).
     var usage: [String: [UsageRecord]] = [:]
     var usageLoading = false
+    /// Code sessions each profile's Claude for Mac lists, running or not (profile id → newest first).
+    var sidebarSessions: [String: [SessionMover.AppSession]] = [:]
     /// Set before opening the Move Session window, to preselect a session.
     var moveRequest: MoveRequest?
     var usageUpdatedAt: Date?
@@ -140,6 +142,12 @@ final class AppModel {
         statuses = st
         fixWrongAccountCopies()
         applyPendingArchives()
+        let listed = Dictionary(uniqueKeysWithValues: profiles.map { p in
+            (p.id, SessionMover.appSessions(of: p).filter { s in
+                p.code.map { SessionMover.historyFile(cliSessionId: s.cliSessionId, in: $0.configDir) != nil } ?? false
+            })
+        })
+        if listed != sidebarSessions { sidebarSessions = listed }
         // Keep each profile's own copy of Claude current (not while it runs).
         if Date().timeIntervalSince(lastCopyCheck) > 600 {
             lastCopyCheck = Date()
@@ -295,9 +303,15 @@ final class AppModel {
     }
 
     func setAllowed(_ s: SessionRecord, _ allowed: Bool) {
-        guard let i = config.accounts.firstIndex(where: { $0.id == s.accountID }) else { return }
-        var list = config.accounts[i].allowedSessions.filter { $0 != s.name }
-        if allowed { list.append(s.name) }
+        guard let a = config.account(s.accountID) else { return }
+        setAllowed(name: s.name, in: a, allowed)
+    }
+
+    /// Allow lists hold names, so a session that isn't running yet can be allowed too.
+    func setAllowed(name: String, in a: AccountConfig, _ allowed: Bool) {
+        guard let i = config.accounts.firstIndex(where: { $0.id == a.id }) else { return }
+        var list = config.accounts[i].allowedSessions.filter { $0 != name }
+        if allowed { list.append(name) }
         config.accounts[i].allowedSessions = list.sorted()
         persist()
     }
@@ -364,4 +378,38 @@ final class AppModel {
 struct MoveRequest: Equatable {
     var from: String
     var session: String?
+}
+
+extension AppModel {
+    func profile(forAccount a: AccountConfig) -> ClaudeProfile? { profiles.first { $0.sessionsDir == a.id } }
+
+    /// Sessions in that account's Claude for Mac sidebar that aren't running now.
+    func idleSidebarSessions(in a: AccountConfig) -> [SessionMover.AppSession] {
+        guard let p = profile(forAccount: a) else { return [] }
+        let running = Set(sessions(in: a).compactMap(\.sessionId))
+        return (sidebarSessions[p.id] ?? []).filter { !running.contains($0.cliSessionId) }
+    }
+
+    /// Opens a session in its profile's Claude for Mac (starting that Claude if needed).
+    func openInClaude(_ s: SessionMover.AppSession, account a: AccountConfig) {
+        guard let p = profile(forAccount: a) else { return }
+        if let app = instances.first(where: { $0.profileID == p.id })?.appPath {
+            SessionMover.addToRunningApp(at: app, cliSessionId: s.cliSessionId)
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.anthropic.claudefordesktop")
+                .first { $0.bundleURL?.path == app }?.activate()
+        } else {
+            openDesktop(p)
+            Task { [weak self] in
+                for _ in 0..<30 {
+                    try? await Task.sleep(for: .seconds(1))
+                    self?.refreshProfiles()
+                    if let app = self?.instances.first(where: { $0.profileID == p.id })?.appPath {
+                        try? await Task.sleep(for: .seconds(3))
+                        SessionMover.addToRunningApp(at: app, cliSessionId: s.cliSessionId)
+                        return
+                    }
+                }
+            }
+        }
+    }
 }

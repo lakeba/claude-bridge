@@ -139,7 +139,7 @@ struct MenuView: View {
                 Text("Allowed").font(.callout).foregroundStyle(.secondary)
             }
             // Smaller groups first, so a long list never pushes another account out of sight.
-            let accounts = model.config.accounts.filter { $0.enabled && !model.sessions(in: $0).isEmpty }
+            let accounts = model.config.accounts.filter { $0.enabled && (!model.sessions(in: $0).isEmpty || !model.idleSidebarSessions(in: $0).isEmpty) }
                 .sorted { model.sessions(in: $0).count < model.sessions(in: $1).count }
             if accounts.isEmpty {
                 Text("No Claude Code sessions are running.").foregroundStyle(.secondary)
@@ -149,6 +149,7 @@ struct MenuView: View {
                     ForEach(accounts) { account in
                         accountHeader(account)
                         ForEach(visibleSessions(account)) { s in sessionRow(s) }
+                        if isExpanded(account) { idleRows(account) }
                     }
                 }
                 .padding(.trailing, 4)
@@ -196,7 +197,8 @@ struct MenuView: View {
                     .font(.caption.weight(.semibold))
                     .frame(width: 10)
                 Text(ProfileNaming.titleCase(a.label)).fontWeight(.medium)
-                Text("\(all.count) session\(all.count == 1 ? "" : "s") · \(allowed) allowed")
+                let idle = model.idleSidebarSessions(in: a).count
+                Text("\(all.count) running\(idle > 0 ? " · \(idle) not running" : "") · \(allowed) allowed")
                     .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -206,6 +208,38 @@ struct MenuView: View {
         .foregroundStyle(.secondary)
         .padding(.top, 2)
         .help(isExpanded(a) ? "Show only allowed sessions" : "Show all sessions")
+    }
+
+    @State private var showAllIdle: Set<String> = []
+
+    /// Sessions in that account's Claude sidebar that aren't running: greyed, click to open them there.
+    @ViewBuilder private func idleRows(_ a: AccountConfig) -> some View {
+        let idle = model.idleSidebarSessions(in: a)
+        let shown = showAllIdle.contains(a.id) ? idle : Array(idle.prefix(6))
+        ForEach(shown) { s in
+            Button { model.openInClaude(s, account: a) } label: {
+                HStack(spacing: 6) {
+                    Circle().stroke(Color.secondary, lineWidth: 1).frame(width: 6, height: 6)
+                    Text(s.title).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                    if let src = model.movedFrom[s.cliSessionId] {
+                        Text("from \(src)").font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(Color.secondary.opacity(0.12), in: Capsule()).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: Binding(get: { model.config.account(a.id)?.allowedSessions.contains(s.title) == true },
+                                             set: { model.setAllowed(name: s.title, in: a, $0) }))
+                        .toggleStyle(.checkbox).labelsHidden()
+                }
+                .padding(.leading, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Not running. Click to open it in Claude \(model.profile(forAccount: a)?.displayName ?? "").")
+        }
+        if idle.count > shown.count {
+            Button("\(idle.count - shown.count) more not running…") { showAllIdle.insert(a.id) }
+                .buttonStyle(.plain).foregroundStyle(.secondary).font(.callout).padding(.leading, 26)
+        }
     }
 
     private func sessionRow(_ s: SessionRecord) -> some View {
@@ -394,9 +428,9 @@ struct ProfileRow: View {
         var parts: [String] = []
         if profile.isDefault && !hasDesktop && !hasCode { return "Claude not installed" }
         if profile.desktop != nil && hasDesktop {
-            parts.append(status.desktopRunning ? (status.desktopSignedIn ? "Desktop open" : "Desktop open, not signed in") : "Desktop")
+            parts.append(status.desktopRunning ? (status.desktopSignedIn ? "Open" : "Open, not signed in") : "Closed")
         }
-        if profile.code != nil && hasCode { parts.append(sessions == 1 ? "1 Code session" : "\(sessions) Code sessions") }
+        if profile.code != nil && hasCode { parts.append("\(sessions) running") }
         if let c = todayCost, c >= 0.01 { parts.append("\(UsageFormat.dollars(c)) today") }
         return parts.joined(separator: " · ")
     }
