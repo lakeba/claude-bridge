@@ -1,207 +1,87 @@
-# Claude Bridge
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Claude Bridge icon">
+</p>
 
-<img src="docs/icon.png" width="96" align="right" alt="">
+<h1 align="center">Claude Bridge</h1>
 
-A macOS menu bar app for people who use **several Claude accounts on one Mac**.
+<p align="center">
+  <b>All your Claude accounts on one Mac. Side by side. Talking to each other.</b><br>
+  A tiny menu bar app for people who use Claude for work, for themselves, and for clients.
+</p>
 
-- **Profiles.** Create, open and remove Claude profiles (Claude Desktop and Claude Code), each with its own sign-in, chats, settings and tools. It uses the same files and folders as [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile), so profiles made by either tool work in both.
-- **Bridge.** Lets Claude Code sessions in different accounts message each other with `SendMessage`. Without the bridge, `/list-agents` only shows sessions of the same account.
-- **Messages.** Write to any Claude Code session in any account from the menu bar; replies come back to the app, with a notification.
+<p align="center">
+  macOS 14+ · Apple silicon &amp; Intel · Claude Desktop &amp; Claude Code
+</p>
 
-<img src="docs/new-profile.png" width="420" alt="New profile window"> <img src="docs/settings-profiles.png" width="420" alt="Profiles settings">
+---
 
-> Unofficial. The profile half uses `CLAUDE_CONFIG_DIR` and Electron's `--user-data-dir`, like claude-multiprofile. The bridge half uses **undocumented internals** of Claude Code (its session registry and peer socket format). A Claude Code update can break it; the bridge pauses itself when it sees a Claude Code version it has not been tested with.
+## Stop signing out
+
+Your work account is in one window and your personal account in another. A client's account needs a third. Claude only knows one account at a time, so you sign out, sign in, lose your place, and start again.
+
+**Claude Bridge gives every account its own Claude**: its own sign-in, chats, settings, skills and tools. They all run at the same time, one click away in your menu bar.
+
+## What you get
+
+### 🧑‍💼 One profile per account
+Create a profile in seconds: give it a name, pick Claude Desktop, Claude Code or both, and you're done. Each profile is fully separate, so nothing leaks between work and personal: not chats, not memory, not `CLAUDE.md`, not sign-ins.
+
+<p align="center"><img src="docs/new-profile.png" width="460" alt="Creating a new profile"></p>
+
+### 🎨 Tell them apart at a glance
+Give each profile its own colour. Its Claude icon in the Dock is tinted to match, and the Claude Bridge menu bar icon shows a coloured dot for every account that's open.
+
+<p align="center"><img src="docs/menubar-dots.png" width="180" alt="Menu bar icon with a dot per open profile"></p>
+
+### 🌉 Let your Claude sessions talk across accounts
+Claude Code sessions can already message each other, but only within one account. Claude Bridge connects them **across accounts**: your work session can ask your personal one for something and get the answer back. You decide exactly which sessions may talk.
+
+### ✉️ Message any session from the menu bar
+Send a note to any running Claude Code session, in any account, and read its reply right in Claude Bridge, with a notification when it answers.
+
+### 🛟 It looks after the fiddly parts
+- **Right account, every time.** Open a profile from the Dock or Spotlight the "wrong" way and Claude Bridge quietly reopens it on the right account.
+- **Account checks.** It warns you if two profiles are signed in to the same Claude account.
+- **Claude updates.** Each profile's copy of Claude is kept up to date for you.
+- **Claude Bridge updates.** The app updates itself, and checks every update's signature before installing it.
+
+### 🤝 Plays well with claude-multiprofile
+Already using [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile)? Your profiles show up right away. Both tools share the same files, so you can use either, or both.
+
+## Free and Pro
+
+| | Free | Pro |
+|---|:---:|:---:|
+| Profiles for Claude Desktop & Claude Code | Default + 1 | Unlimited |
+| Dock colours, menu bar dots | ✓ | ✓ |
+| Bridge between accounts | 2 accounts | Unlimited |
+| Message any session from the menu bar | | ✓ |
+| Automatic updates | ✓ | ✓ |
+
+Pro is coming soon. Builds that aren't linked to an account have every feature unlocked.
 
 ## Install
 
-Requires macOS 14 or later and Xcode (or the Swift toolchain).
+1. Download **Claude-Bridge-<version>.dmg** from the [latest release](https://github.com/lakeba/claude-bridge/releases/latest).
+2. Open it and drag **Claude Bridge** to **Applications**.
+3. Open it. Its icon appears in the menu bar, at the top right of your screen.
 
-```bash
-scripts/build-app.sh --install
-```
+<p align="center"><img src="docs/install.png" width="560" alt="The Claude Bridge installer window"></p>
 
-This builds `build.noindex/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applications` and opens it. After that, the app updates itself (see [Updates](#updates)). The icon appears in the menu bar; there is no Dock icon. Turn on **Settings → General → Open Claude Bridge at login** to keep it running.
+> **First launch:** until public builds are notarized by Apple, macOS asks you to confirm the app once. The installer window shows how: **System Settings → Privacy & Security → Open Anyway**.
 
-## Profiles
+Prefer to build it yourself? `scripts/build-app.sh --install`
 
-**New** (menu bar or Settings → Profiles) asks for a name and whether you want Claude Desktop, Claude Code or both. For a profile named `work` it creates exactly what claude-multiprofile would:
+## Good to know
 
-| What | Where |
-|---|---|
-| Desktop data folder | `~/Library/Application Support/Claude-WORK/` |
-| Desktop launcher | `~/Applications/Claude WORK.app` (bundle id `com.claude-multiprofile.work`) |
-| Code config folder | `~/.claude-work/` (mode 700) |
-| Terminal command | `claude-work`, in the managed block of `~/.zshrc` |
-| Registry entry | `~/.config/claude-multiprofile/profiles.json` |
+- **Unofficial.** Claude Bridge is an independent tool, not made by or affiliated with Anthropic. It uses Claude's own supported options to keep accounts separate. The bridge between sessions relies on parts of Claude Code that aren't documented, so it **pauses itself** when it sees a Claude Code version it hasn't checked.
+- **Private by design.** Your chats and sign-ins never pass through Claude Bridge. Messages between your sessions stay on your Mac, and the log records only who wrote to whom, never what was said.
+- **Your Claude is untouched.** Claude Bridge never edits Claude itself. Profiles live alongside your existing setup.
 
-The Desktop launcher passes `CLAUDE_CONFIG_DIR` to Claude Desktop, so the Claude Code sessions it starts (the Code tab) also use the profile's folder.
+## Learn more
 
-**Own copy of Claude** (on by default). Each Desktop profile gets its own APFS clone of Claude.app, which costs a few MB, in `~/Library/Application Support/claude-multiprofile/apps/`. Its launcher opens that copy without `-n`, so clicking the profile again brings its window forward instead of opening another. The copy's own updater is blocked with Claude's `disableAutoUpdates` policy, written the same way as claude-multiprofile. Claude Bridge rebuilds the copy when `/Applications/Claude.app` is newer and the profile is closed. Existing profiles can get a copy from Settings → Profiles.
+The **[User and developer guide](docs/GUIDE.md)** covers everything in detail: profiles, the bridge and its safety rules, accounts and Pro, updates, releasing, and the project layout.
 
-**In the menu**, each profile has a coloured badge (its claude-multiprofile colour, or a fixed pick) and a green dot while its Desktop window is open. The window button brings that profile's window to the front.
+---
 
-**Warnings** appear in the menu when:
-- a profile's copy of Claude is running without its profile, so on the Default account (a Dock pin, Spotlight, or a relaunch after an update);
-- two profiles are signed in to the same Claude account.
-
-Options:
-- **Copy my Claude Code setup**: settings, `CLAUDE.md`, skills, commands, agents, hooks, output styles, plugins and MCP servers from `~/.claude`. It never copies conversations, history, sessions or the sign-in.
-- **Copy my Desktop MCP connectors**: off by default, because connector settings can carry the default account's tokens.
-- **Separate GitHub CLI login**: sets `GH_CONFIG_DIR` to `~/.claude-work/gh`. Sign in once with `GH_CONFIG_DIR=~/.claude-work/gh gh auth login`.
-
-Every Code profile also gets **cross-profile read protection**: `permissions.deny` rules that stop it from reading other profiles' folders. These are the same rules, with the same marker key, that claude-multiprofile writes.
-
-**Signing in to a new Desktop profile:** choose *Continue with email* and type the code from the email. Signing in with Google needs every other Claude window quit first, because the browser hands the result back through a `claude://` link that can reach the wrong window.
-
-**Removing** a profile deletes its launcher and terminal command and removes it from the registry. Its data folders stay unless you tick them, and ticked folders go to the Trash. A Desktop profile that is open cannot be removed.
-
-### With claude-multiprofile installed
-
-claude-multiprofile does a few extra things this app does not do yet:
-- gives each Desktop profile its own copy of Claude.app, so the Dock icon focuses the open window;
-- Dock colours;
-- managed updates and the wrong-account check.
-
-When the CLI is installed, Settings → Profiles shows **Doctor**, **Doctor --fix** and **Colour…** buttons, which run it in Terminal.
-
-## Bridge
-
-1. In the menu bar, tick **Allowed** for each session that may talk across accounts. Only allowed sessions can send through the bridge or receive from it.
-2. In an allowed session, ask Claude to message **"Claude Bridge"** with the text starting `@Session name:`. For example: *send "Claude Bridge" the message "@Research: can you check the test results?"*
-3. The recipient sees a normal cross-session message from "Claude Bridge", starting with `[from "Sender" in account]`. A reply to "Claude Bridge" without `@…` goes back to the last session it talked to (remembered for 24 hours).
-
-When two accounts have a session with the same name, use `@account/Session name:`. A message that cannot be delivered comes back as `[Claude Bridge] Not delivered: …`.
-
-### How it works
-
-Claude Code keeps a registry of its live sessions in `<config dir>/sessions/<pid>.json`. Each session has an inbox Unix socket in `/tmp/cc-socks/`. Messages on that socket are newline-delimited JSON. `/list-agents` only reads its own account's registry, which is why accounts cannot see each other.
-
-The app writes a registry entry named "Claude Bridge" into every account it joins, all pointing to its own socket. When a message arrives, it:
-1. finds the sender's account from the `from` address;
-2. checks the allow list, the rate limit and the loop guard;
-3. delivers the message to the target session's socket in another account, with `from` set to the bridge, so replies come back through it.
-
-It never reads the `.key` files or any token, and it removes its entries when it quits. If it crashed, it removes them the next time it starts.
-
-### Messages from you
-
-**Message…** in the menu opens a window where you pick any live session, in any account, and write to it. Allow lists don't apply, because you are the one writing. The session sees the message as coming from "Claude Bridge". When it replies to "Claude Bridge", the reply appears under **Replies** and as a notification.
-
-### Safety
-
-- **Allow list per account.** It is empty until you tick sessions, so by default the bridge delivers nothing.
-- **Limits.** 10 messages a minute per session, 64 KB per message.
-- **Loop guard.** The bridge adds its own id to `hop-chain` and drops any message that already carries it.
-- **Version guard.** When a live session runs a Claude Code version not yet trusted, the app first runs a compatibility check, which sends nothing to the sessions. The version must keep the same `peerProtocol`, its registry entries must have every field the bridge uses, and its inbox sockets must answer. A version that passes is trusted on its own (this can be turned off). A version that fails makes the bridge leave every account until you choose **Trust these versions**.
-- **Log.** `~/Library/Logs/ClaudeBridge/bridge.log` records metadata only. Message text is logged only if you turn that on.
-- **Messages are not consent.** Claude Code never treats a cross-session message as the user's approval. Still, consider `crossSessionInbound: "hold"` in the settings of accounts whose sessions run in bypass or auto mode.
-
-## Updates
-
-The app checks this repository's GitHub Releases at launch and every 6 hours. Because the repository is private, it downloads through the GitHub CLI (`gh`), which must be installed and signed in (`gh auth login`).
-
-Before installing, it checks the zip's **Ed25519 signature** against the public key built into the app (`Sources/BridgeCore/ReleaseKey.swift`). It then replaces `~/Applications/Claude Bridge.app` and relaunches. The swap runs as its own launchd job, so it finishes after the app quits.
-
-By default a new version shows an **Install** button in the menu; Settings → General → Updates can install updates automatically instead.
-
-Why not Sparkle: Sparkle is the usual updater for Mac apps outside the App Store, but it needs a feed and downloads it can fetch without signing in. A private repository's release files need a GitHub token, and passing that token through GitHub's download redirects is unreliable. `gh` already handles that sign-in.
-
-### Releasing
-
-```bash
-scripts/release.sh 0.3.0 "What changed"
-```
-
-This runs the tests, sets the version, builds the app, zips it, and signs the zip with the release key. The private key is in the login Keychain as "Claude Bridge release key"; create it with `swift scripts/release-key.swift ensure`. It then commits, tags, pushes and creates the GitHub release with the zip and its `.sig`. Back up that Keychain item: without it, no new release can be signed for installed copies.
-
-The app is signed ad hoc. For a notarized build, which would let it open on another Mac without a Gatekeeper prompt, add a Developer ID identity to `build-app.sh` and run `xcrun notarytool` in `release.sh`.
-
-CI (`.github/workflows/ci.yml`) builds and tests every push to `main`. Note that macOS runners use GitHub Actions minutes faster than Linux ones on private repositories.
-
-## Accounts and Pro
-
-Users sign in to Claude Bridge, like Tailscale, with Apple or Google in the browser. That tells you who your users are and which Macs they run the app on. **Pro** unlocks:
-- messages from the menu bar;
-- more than two profiles;
-- the bridge across three or more accounts.
-
-The free plan keeps the bridge, two profiles and updates.
-
-While `SupabaseURL` and `SupabaseAnonKey` in `Resources/Info.plist` are empty, accounts are off and every feature is available. That's how development builds run.
-
-How it fits together:
-- **Supabase** handles sign-in (Apple, Google, PKCE through the browser, redirecting to `claudebridge://auth-callback`) and the tables:
-  - `devices`: who runs the app, which version, on which Mac;
-  - `subscriptions`: the Pro state, written only by the webhook.
-- **Paddle** is the merchant of record, handling checkout, VAT/GST, invoices and cancellations.
-- **Edge functions** in `supabase/functions/` connect them:
-  - `create-checkout` opens a Paddle checkout tied to the user;
-  - `customer-portal` lets users manage or cancel Pro;
-  - `paddle-webhook` checks Paddle's signature and updates `subscriptions`.
-- **The app** keeps only the refresh token, in the Keychain. It re-checks the plan hourly and when it becomes active, and a known Pro result keeps working offline for 7 days. Feature checks run in the app, so they deter rather than enforce; a determined user could patch the binary.
-
-### Setting it up (one time)
-
-1. **Supabase:** create a project. Then:
-   - Authentication → Providers: turn on Apple and Google.
-   - URL Configuration: add `claudebridge://auth-callback` to the redirect URLs.
-   - Link and push the schema and functions:
-     ```bash
-     supabase link --project-ref <ref>
-     supabase db push
-     supabase functions deploy create-checkout customer-portal paddle-webhook
-     ```
-2. **Paddle** (start in the sandbox):
-   - Create the product "Claude Bridge Pro" with a monthly and/or yearly price.
-   - Checkout settings: set a default payment link (any page of yours).
-   - Developer tools: create an API key, and a notification destination pointing at `https://<ref>.supabase.co/functions/v1/paddle-webhook` for `subscription.*` events.
-3. **Secrets** for the functions:
-   ```bash
-   supabase secrets set PADDLE_ENV=sandbox PADDLE_API_KEY=… PADDLE_WEBHOOK_SECRET=… PADDLE_PRO_PRICE_ID=pri_…
-   ```
-4. **The app:** put the project URL and the anon (publishable) key in `Resources/Info.plist`. For a quick try without editing it, set `CLAUDE_BRIDGE_SUPABASE_URL` and `CLAUDE_BRIDGE_SUPABASE_ANON_KEY` in the environment.
-5. **Free Pro** for yourself or testers: insert a row into `subscriptions` with `status = 'active'` and `plan = 'lifetime'`.
-
-`deno test supabase/functions/_shared/paddle_test.ts` checks the webhook signature code.
-
-## Public download
-
-`scripts/release.sh` now also makes a DMG with the app and an Applications link, via `scripts/make-dmg.sh`. For a download that opens on any Mac without warnings:
-
-1. **Developer ID certificate:** in Xcode → Settings → Accounts → Manage Certificates → **+** → *Developer ID Application*. `build-app.sh` uses it automatically, with the hardened runtime and a timestamp. Without it, it signs with your Apple Development certificate, which only suits your own Macs.
-2. **Notarization credentials**, stored once:
-   ```bash
-   xcrun notarytool store-credentials claude-bridge --apple-id <you> --team-id <TEAMID>
-   ```
-   Then release with `NOTARY_PROFILE=claude-bridge scripts/release.sh 0.4.0 "…"`. The app and the DMG are notarized and stapled.
-3. **Website:** set `PUBLIC_BASE_URL` in `scripts/release.env`, e.g. `https://claudebridge.app/download`. Each release then:
-   - builds the feed address (`$PUBLIC_BASE_URL/appcast.xml`) into the app;
-   - writes `build.noindex/site/` for you to upload to that address. It holds the DMG, a fixed-name `Claude-Bridge.dmg` for your "Download" link, the signed update zip, `appcast.xml` and a basic `index.html` download page.
-4. **Updates for public users** run through **Sparkle 2**, bundled and signed with the app. It checks the appcast every 6 hours, verifies each update's Ed25519 signature against `SUPublicEDKey` (the same release key as before), and installs it with its usual dialog. Builds without a feed address keep updating from the private GitHub repository through `gh`.
-
-Builds are universal (Apple silicon and Intel) and need macOS 14 or later.
-
-## Development
-
-```bash
-swift build             # debug build
-swift test              # unit tests (router, message format, profile files)
-.build/debug/ClaudeBridge --snapshot /tmp/shots   # render the UI to PNGs without starting the bridge
-```
-
-This integration test creates and removes a real profile inside a throwaway home folder:
-
-```bash
-H=$(mktemp -d); CB_INTEGRATION=1 CFFIXED_USER_HOME=$H XDG_CONFIG_HOME=$H/.config SHELL=/bin/zsh swift test --filter ProfileIntegration
-```
-
-Layout:
-- `Sources/BridgeCore/`: bridge engine (registry, sockets, message format, router, service) and the profile manager (`Profiles/`).
-- `Sources/ClaudeBridge/`: the SwiftUI app (menu bar extra, Settings, New Profile window).
-- `scripts/build-app.sh`: bundles, signs and optionally installs the app.
-- `scripts/make-icon.swift`: draws `Resources/AppIcon.icns` and `docs/icon.png`.
-- `scripts/release.sh`, `scripts/release-key.swift`: releases and their signing key.
-
-Settings live in `~/Library/Application Support/ClaudeBridge/config.json`.
-
-Tested with Claude Code 2.1.347 on macOS 27.3.
+<p align="center"><sub>Made with ❤️ and Claude Code.</sub></p>

@@ -7,10 +7,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="build.noindex/Claude Bridge.app"
 
-# Universal binary (Apple silicon and Intel).
-ARCHS=(--arch arm64 --arch x86_64)
-swift build -c release --product ClaudeBridge "${ARCHS[@]}"
-BIN="$(swift build -c release --product ClaudeBridge "${ARCHS[@]}" --show-bin-path)/ClaudeBridge"
+# Universal binary (Apple silicon and Intel): one build per architecture, joined with lipo.
+# (A single multi-arch `swift build` fails on Xcode 16 with "duplicate output file".)
+BINS=()
+for ARCH in arm64 x86_64; do
+  swift build -c release --product ClaudeBridge --arch "$ARCH"
+  BINS+=("$(swift build -c release --product ClaudeBridge --arch "$ARCH" --show-bin-path)/ClaudeBridge")
+done
+BIN="build.noindex/ClaudeBridge-universal"
+mkdir -p build.noindex
+lipo -create "${BINS[@]}" -output "$BIN"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
