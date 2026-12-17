@@ -47,6 +47,11 @@ struct MenuView: View {
         }
         .padding(12)
         .frame(width: 360)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(GeometryReader { g in Color.clear.preference(key: MenuHeightKey.self, value: g.size.height) })
+        .onPreferenceChange(MenuHeightKey.self) { menuHeight = $0 }
+        .background(MenuWindowSizer(height: menuHeight))
+        .frame(maxHeight: .infinity, alignment: .top)
         .onAppear { model.refreshProfiles() }
     }
 
@@ -146,6 +151,7 @@ struct MenuView: View {
     }
 
     @State private var listHeight: CGFloat = 60
+    @State private var menuHeight: CGFloat = 0
 
     /// Account groups the user opened. Closed groups still show their allowed sessions.
     @AppStorage("expandedAccounts") private var expandedAccounts = ""
@@ -342,4 +348,29 @@ struct ProfileRow: View {
 private struct ListHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct MenuHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// SwiftUI's menu bar window grows with its content but does not shrink back: the content
+/// ends up centred in a taller, see-through window. This sets the window to the content's
+/// height whenever it changes, keeping its top edge under the menu bar icon.
+private struct MenuWindowSizer: NSViewRepresentable {
+    let height: CGFloat
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) {
+        let height = height
+        DispatchQueue.main.async {
+            guard height > 0, let window = view.window else { return }
+            let current = window.contentRect(forFrameRect: window.frame)
+            guard abs(current.height - height) > 0.5 else { return }
+            var content = current
+            content.origin.y = current.maxY - height
+            content.size.height = height
+            window.setFrame(window.frameRect(forContentRect: content), display: true, animate: false)
+        }
+    }
 }
