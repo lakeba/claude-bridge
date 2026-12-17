@@ -22,6 +22,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/ClaudeBridge"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp LICENSE THIRD-PARTY-NOTICES.md "$APP/Contents/Resources/"
 # Sparkle (public updates): the framework goes into Contents/Frameworks, signed below.
 FW="$(find .build -type d -name Sparkle.framework -path '*elease*' -not -path '*/checkouts/*' | head -1)"
 [ -n "$FW" ] || FW="$(find .build -type d -name Sparkle.framework -not -path '*/checkouts/*' | head -1)"

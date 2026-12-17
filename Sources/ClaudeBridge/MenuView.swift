@@ -124,7 +124,7 @@ struct MenuView: View {
                            openTerminal: { model.openTerminal(p) })
                     .padding(.horizontal, 10)
             }
-            MenuItem(model.canAddProfile ? "New Profile…" : "New Profile… (Pro)") { openWindow(id: "new-profile"); activateApp() }
+            MenuItem("New Profile…") { openWindow(id: "new-profile"); activateApp() }
         }
     }
 
@@ -304,7 +304,7 @@ struct MenuView: View {
 
     private var footer: some View {
         VStack(spacing: 0) {
-            MenuItem(model.account.allows(.messages) ? "Message a Session…" : "Message a Session… (Pro)") {
+            MenuItem("Message a Session…") {
                 openWindow(id: "messages"); activateApp()
             }
             MenuItem("Settings…", shortcut: "⌘,") { openSettings(); activateApp() }

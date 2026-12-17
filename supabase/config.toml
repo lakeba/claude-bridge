@@ -10,7 +10,3 @@ enabled = true
 
 [auth.external.google]
 enabled = true
-
-# Paddle calls the webhook without a Supabase token; it is checked with Paddle's signature instead.
-[functions.paddle-webhook]
-verify_jwt = false

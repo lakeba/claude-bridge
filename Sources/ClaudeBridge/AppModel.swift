@@ -43,7 +43,6 @@ final class AppModel {
         service.start()
         updater.beforeInstall = { [weak self] in self?.shutdown() }
         updater.start()
-        account.onPlanChange = { [weak self] in self?.applyPlan() }
         account.start()
         // React right away when an app starts, so a profile opened from the wrong Dock tile is
         // caught before it is used (the 10-second refresh is the fallback).
@@ -310,28 +309,10 @@ final class AppModel {
 
     func persist() {
         do { try ConfigStore.save(config) } catch { lastError = "Could not save settings: \(error.localizedDescription)" }
-        service.update(config: bridgeConfig)
+        service.update(config: config)
     }
 
-    /// The configuration the bridge runs with: on the free plan it joins at most two accounts.
-    var bridgeConfig: BridgeConfig {
-        guard !account.allows(.bridgeBeyondTwoAccounts) else { return config }
-        var c = config
-        var joined = 0
-        for i in c.accounts.indices where c.accounts[i].enabled {
-            joined += 1
-            if joined > ProFeature.freeBridgeAccounts { c.accounts[i].enabled = false }
-        }
-        return c
-    }
 
-    /// Whether another profile can be created on the current plan.
-    var canAddProfile: Bool {
-        account.allows(.unlimitedProfiles) || profiles.count < ProFeature.freeProfileLimit
-    }
-
-    /// Re-applies plan limits (after sign-in, sign-out or a plan change).
-    func applyPlan() { service.update(config: bridgeConfig) }
 
     // MARK: - Login item
 

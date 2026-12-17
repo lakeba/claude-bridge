@@ -31,36 +31,16 @@ struct BridgeUser: Codable, Equatable {
     var avatarURL: URL?
 }
 
-enum Plan: String, Codable { case free, pro }
-
-/// Features that need Pro once accounts are on.
-enum ProFeature: String, CaseIterable {
-    case messages = "Messages from the menu bar"
-    case unlimitedProfiles = "More than two profiles"
-    case bridgeBeyondTwoAccounts = "Bridge across three or more accounts"
-
-    /// What the free plan allows.
-    static let freeProfileLimit = 2   // Default plus one profile
-    static let freeBridgeAccounts = 2
-}
-
 @MainActor
 @Observable
 final class AccountService: NSObject {
     enum State: Equatable { case signedOut, signingIn, signedIn(BridgeUser), failed(String) }
 
     var state: State = .signedOut
-    var plan: Plan = .free
-    var planCheckedAt: Date?
-    var busy = false
     var avatar: NSImage?
-    /// Called after the plan may have changed, so limits are re-applied.
-    @ObservationIgnored var onPlanChange: () -> Void = {}
 
     var user: BridgeUser? { if case .signedIn(let u) = state { return u }; return nil }
 
-    /// Pro features are open when accounts are not set up yet (development builds), or with Pro.
-    func allows(_ feature: ProFeature) -> Bool { !Backend.isConfigured || plan == .pro }
 
     @ObservationIgnored private var accessToken: String?
     @ObservationIgnored private var accessExpiry = Date.distantPast
@@ -71,11 +51,6 @@ final class AccountService: NSObject {
         super.init()
         if let data = UserDefaults.standard.data(forKey: "cachedUser"), let u = try? JSONDecoder().decode(BridgeUser.self, from: data) {
             state = .signedIn(u)
-        }
-        // A cached Pro result keeps working offline for 7 days.
-        if let at = UserDefaults.standard.object(forKey: "planCheckedAt") as? Date, Date().timeIntervalSince(at) < 7 * 86400 {
-            plan = Plan(rawValue: UserDefaults.standard.string(forKey: "plan") ?? "") ?? .free
-            planCheckedAt = at
         }
     }
 
@@ -133,7 +108,7 @@ final class AccountService: NSObject {
         do {
             let r = try await authRequest("token?grant_type=pkce", body: ["auth_code": code, "code_verifier": verifier])
             try await adopt(r)
-            await refreshPlan()
+            await recordThisMac()
         } catch {
             state = .failed("\(error.localizedDescription)")
         }
@@ -148,17 +123,13 @@ final class AccountService: NSObject {
         accessToken = nil
         accessExpiry = .distantPast
         UserDefaults.standard.removeObject(forKey: "cachedUser")
-        UserDefaults.standard.removeObject(forKey: "plan")
-        UserDefaults.standard.removeObject(forKey: "planCheckedAt")
-        plan = .free
-        planCheckedAt = nil
         avatar = nil
         state = .signedOut
     }
 
-    // MARK: - Session and plan
+    // MARK: - Session
 
-    /// Renews the session if needed, records this Mac, and re-reads the plan.
+    /// Renews the session if needed and records this Mac.
     func refresh() async {
         guard Backend.isConfigured, Keychain.read("refresh_token") != nil else {
             if case .signedIn = state, Keychain.read("refresh_token") == nil { state = .signedOut }
@@ -166,56 +137,16 @@ final class AccountService: NSObject {
         }
         do {
             _ = try await validToken()
-            await refreshPlan()
+            await recordThisMac()
         } catch {
-            // Offline: keep the cached user and plan.
+            // Offline: keep the cached user.
         }
     }
 
-    func refreshPlan() async {
+    /// Records this Mac (app and macOS version) for the signed-in user.
+    func recordThisMac() async {
         guard let token = try? await validToken(), let user else { return }
         await recordDevice(token: token, userID: user.id)
-        do {
-            let data = try await request("rest/v1/subscriptions?select=status,plan,current_period_end", method: "GET", token: token, body: nil)
-            let rows = (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
-            let active = rows.contains { r in
-                let status = r["status"] as? String ?? ""
-                if ["active", "trialing"].contains(status) { return true }
-                if status == "past_due", let end = (r["current_period_end"] as? String).flatMap(Self.parseDate) {
-                    return end.addingTimeInterval(3 * 86400) > Date()
-                }
-                return false
-            }
-            plan = active ? .pro : .free
-            planCheckedAt = Date()
-            onPlanChange()
-            UserDefaults.standard.set(plan.rawValue, forKey: "plan")
-            UserDefaults.standard.set(planCheckedAt, forKey: "planCheckedAt")
-        } catch {}
-    }
-
-    /// Opens Paddle checkout for Pro in the browser.
-    func upgrade() { openFunctionURL("create-checkout") }
-    /// Opens the Paddle customer portal (invoices, payment method, cancel).
-    func manageSubscription() { openFunctionURL("customer-portal") }
-
-    private func openFunctionURL(_ name: String) {
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let token = try await validToken()
-                let data = try await request("functions/v1/\(name)", method: "POST", token: token, body: [:])
-                let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-                if let s = obj?["url"] as? String, let url = URL(string: s) {
-                    NSWorkspace.shared.open(url)
-                } else {
-                    state = .failed(obj?["error"] as? String ?? "The server did not return a link.")
-                }
-            } catch {
-                state = .failed(error.localizedDescription)
-            }
-        }
     }
 
     private func recordDevice(token: String, userID: String) async {

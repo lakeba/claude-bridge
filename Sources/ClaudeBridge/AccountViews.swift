@@ -17,14 +17,8 @@ struct MenuAccountSection: View {
                         if let email = user.email, user.name != nil { Text(email).foregroundStyle(.secondary) }
                     }
                     Spacer()
-                    PlanPill(plan: account.plan)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                if account.plan == .pro {
-                    MenuItem("Manage Subscription…") { account.manageSubscription() }
-                } else {
-                    MenuItem("Upgrade to Pro…") { account.upgrade() }
-                }
             case .signingIn:
                 Label("Signing in…", systemImage: "person.crop.circle.badge.clock")
                     .padding(.horizontal, 10).padding(.vertical, 4)
@@ -36,17 +30,6 @@ struct MenuAccountSection: View {
                 }
             }
         }
-    }
-}
-
-struct PlanPill: View {
-    let plan: Plan
-    var body: some View {
-        Text(plan == .pro ? "Pro" : "Free")
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 7).padding(.vertical, 2)
-            .background(plan == .pro ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color.secondary.opacity(0.2)), in: Capsule())
-            .foregroundStyle(plan == .pro ? Color.white : Color.secondary)
     }
 }
 
@@ -72,32 +55,6 @@ struct AccountAvatar: View {
     }
 }
 
-/// Shown where a Pro feature would be, on the free plan.
-struct ProLock: View {
-    @Bindable var model: AppModel
-    let feature: ProFeature
-    var detail: String? = nil
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "lock.fill").font(.title).foregroundStyle(.secondary)
-            Text("\(feature.rawValue) is part of Claude Bridge Pro.").font(.headline).multilineTextAlignment(.center)
-            if let detail { Text(detail).foregroundStyle(.secondary).multilineTextAlignment(.center) }
-            switch model.account.state {
-            case .signedIn:
-                Button("Upgrade to Pro…") { model.account.upgrade() }.buttonStyle(.borderedProminent)
-            default:
-                HStack {
-                    Button("Sign In with Apple…") { model.account.signIn(with: .apple) }
-                    Button("Sign In with Google…") { model.account.signIn(with: .google) }
-                }
-            }
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity)
-    }
-}
-
 /// Settings → Account.
 struct AccountTab: View {
     @Bindable var model: AppModel
@@ -107,8 +64,8 @@ struct AccountTab: View {
         Form {
             if !Backend.isConfigured {
                 Section {
-                    Label("Accounts are not set up in this build, so every feature is available.", systemImage: "info.circle")
-                    Text("Add SupabaseURL and SupabaseAnonKey to Info.plist to turn on sign-in and Pro (see README → Accounts and Pro).")
+                    Label("Sign-in is not set up in this build.", systemImage: "info.circle")
+                    Text("It is optional: add SupabaseURL and SupabaseAnonKey to Info.plist to turn it on (see docs/GUIDE.md → Accounts).")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } else {
@@ -122,7 +79,7 @@ struct AccountTab: View {
                                 if let e = user.email { Text(e).foregroundStyle(.secondary) }
                             }
                             Spacer()
-                            Button("Sign Out") { account.signOut(); model.applyPlan() }
+                            Button("Sign Out") { account.signOut() }
                         }
                     case .signingIn:
                         Text("Signing in… finish in your browser.")
@@ -134,29 +91,10 @@ struct AccountTab: View {
                         if case .failed(let m) = account.state { Text(m).foregroundStyle(.red).font(.caption) }
                     }
                 }
-                Section("Plan") {
-                    HStack {
-                        PlanPill(plan: account.plan)
-                        if let at = account.planCheckedAt {
-                            Text("checked \(at.formatted(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Refresh") { Task { await account.refreshPlan(); model.applyPlan() } }
-                            .disabled(account.user == nil)
-                        if account.plan == .pro {
-                            Button("Manage Subscription…") { account.manageSubscription() }
-                        } else {
-                            Button("Upgrade to Pro…") { account.upgrade() }.disabled(account.user == nil || account.busy)
-                        }
-                    }
-                }
             }
-            Section("Pro features") {
-                ForEach(ProFeature.allCases, id: \.self) { f in
-                    Label(f.rawValue, systemImage: account.allows(f) ? "checkmark.circle.fill" : "lock")
-                        .foregroundStyle(account.allows(f) ? Color.primary : Color.secondary)
-                }
-                Text("Free: the bridge, profiles (Default plus one), updates.").font(.caption).foregroundStyle(.secondary)
+            Section {
+                Text("Signing in is optional. It only tells the project which Macs and versions use Claude Bridge; every feature works without it.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

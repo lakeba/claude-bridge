@@ -13,11 +13,7 @@ struct NewProfileView: View {
     private var plan: ProfilePlan { ProfileManager.plan(request) }
 
     var body: some View {
-        if model.canAddProfile || created { form } else {
-            ProLock(model: model, feature: .unlimitedProfiles,
-                    detail: "The free plan has the Default profile plus one more.")
-                .frame(width: 520, height: 300)
-        }
+        form
     }
 
     private var form: some View {

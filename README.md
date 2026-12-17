@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  macOS 14+ · Apple silicon &amp; Intel · Claude Desktop · Claude Code · menu bar app
+  macOS 14+ · Apple silicon &amp; Intel · Claude Desktop · Claude Code · menu bar app<br>
+  <b>Free and open source</b> · <a href="LICENSE">MIT License</a>
 </p>
 
 <p align="center">
@@ -145,17 +146,9 @@ mindmap
       Runbooks executed in the right account
 ```
 
-## Free and Pro
+## Free and open source
 
-| | Free | Pro |
-|---|:---:|:---:|
-| Profiles for Claude Desktop & Claude Code | Default + 1 | Unlimited |
-| Dock colours and menu bar dots | ✓ | ✓ |
-| Bridge between accounts | 2 accounts | Unlimited |
-| Message any session from the menu bar | | ✓ |
-| Automatic updates | ✓ | ✓ |
-
-Pro is coming soon. Builds that aren't linked to an account have every feature unlocked.
+Claude Bridge is **free, with every feature included**, and **open source under the [MIT License](LICENSE)**. Read the code, build it yourself, change it, share it. Issues and pull requests are welcome.
 
 ## Install
 
@@ -178,9 +171,15 @@ Prefer to build it yourself? `scripts/build-app.sh --install`
 - **Your Claude is untouched.** Claude Bridge never edits Claude itself. Profiles live alongside your existing setup.
 - **You're the conductor.** Sessions only talk when you allow them, each keeps its own permission settings, and messages are never treated as your consent.
 
+## License
+
+[MIT](LICENSE) © 2026 Giuseppe Porcelli. Claude Bridge bundles [Sparkle](https://sparkle-project.org) and builds on the profile format of [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+"Claude" is a trademark of Anthropic. Claude Bridge is an independent project, not made by, affiliated with or endorsed by Anthropic.
+
 ## Learn more
 
-The **[User and developer guide](docs/GUIDE.md)** covers everything in detail: profiles, the bridge and its safety rules, accounts and Pro, updates, releasing, and the project layout.
+The **[User and developer guide](docs/GUIDE.md)** covers everything in detail: profiles, the bridge and its safety rules, optional sign-in, updates, releasing, and the project layout.
 
 ---
 

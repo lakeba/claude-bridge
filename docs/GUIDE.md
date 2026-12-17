@@ -8,6 +8,8 @@ A macOS menu bar app for people who use **several Claude accounts on one Mac**.
 - **Bridge.** Lets Claude Code sessions in different accounts message each other with `SendMessage`. Without the bridge, `/list-agents` only shows sessions of the same account.
 - **Messages.** Write to any Claude Code session in any account from the menu bar; replies come back to the app, with a notification.
 
+Claude Bridge is free and open source under the MIT License (see `LICENSE` and `THIRD-PARTY-NOTICES.md`).
+
 <img src="new-profile.png" width="420" alt="New profile window">
 
 > Unofficial. The profile half uses `CLAUDE_CONFIG_DIR` and Electron's `--user-data-dir`, like claude-multiprofile. The bridge half uses **undocumented internals** of Claude Code (its session registry and peer socket format). A Claude Code update can break it; the bridge pauses itself when it sees a Claude Code version it has not been tested with.
@@ -118,51 +120,24 @@ The app is signed ad hoc. For a notarized build, which would let it open on anot
 
 CI (`.github/workflows/ci.yml`) builds and tests every push to `main`. Note that macOS runners use GitHub Actions minutes faster than Linux ones on private repositories.
 
-## Accounts and Pro
+## Accounts (optional)
 
-Users sign in to Claude Bridge, like Tailscale, with Apple or Google in the browser. That tells you who your users are and which Macs they run the app on. **Pro** unlocks:
-- messages from the menu bar;
-- more than two profiles;
-- the bridge across three or more accounts.
+Users can sign in to Claude Bridge with Apple or Google, like Tailscale. It's optional, and every feature works without it. Signing in records which Macs and app versions use Claude Bridge, in a `devices` table, so the project knows its users. While `SupabaseURL` and `SupabaseAnonKey` in `Resources/Info.plist` are empty, sign-in is off.
 
-The free plan keeps the bridge, two profiles and updates.
+How it works:
+- **Sign-in:** Supabase Auth with Apple or Google, PKCE through the browser, redirecting to `claudebridge://auth-callback`.
+- **Data:** the app keeps only the refresh token, in the Keychain.
+- **Schema:** `supabase/migrations/`, one `devices` table with row-level security, so each user sees only their own rows.
 
-While `SupabaseURL` and `SupabaseAnonKey` in `Resources/Info.plist` are empty, accounts are off and every feature is available. That's how development builds run.
-
-How it fits together:
-- **Supabase** handles sign-in (Apple, Google, PKCE through the browser, redirecting to `claudebridge://auth-callback`) and the tables:
-  - `devices`: who runs the app, which version, on which Mac;
-  - `subscriptions`: the Pro state, written only by the webhook.
-- **Paddle** is the merchant of record, handling checkout, VAT/GST, invoices and cancellations.
-- **Edge functions** in `supabase/functions/` connect them:
-  - `create-checkout` opens a Paddle checkout tied to the user;
-  - `customer-portal` lets users manage or cancel Pro;
-  - `paddle-webhook` checks Paddle's signature and updates `subscriptions`.
-- **The app** keeps only the refresh token, in the Keychain. It re-checks the plan hourly and when it becomes active, and a known Pro result keeps working offline for 7 days. Feature checks run in the app, so they deter rather than enforce; a determined user could patch the binary.
-
-### Setting it up (one time)
-
-1. **Supabase:** create a project. Then:
-   - Authentication → Providers: turn on Apple and Google.
-   - URL Configuration: add `claudebridge://auth-callback` to the redirect URLs.
-   - Link and push the schema and functions:
-     ```bash
-     supabase link --project-ref <ref>
-     supabase db push
-     supabase functions deploy create-checkout customer-portal paddle-webhook
-     ```
-2. **Paddle** (start in the sandbox):
-   - Create the product "Claude Bridge Pro" with a monthly and/or yearly price.
-   - Checkout settings: set a default payment link (any page of yours).
-   - Developer tools: create an API key, and a notification destination pointing at `https://<ref>.supabase.co/functions/v1/paddle-webhook` for `subscription.*` events.
-3. **Secrets** for the functions:
+To set it up:
+1. Create a Supabase project, and turn on the Apple and Google providers.
+2. Add `claudebridge://auth-callback` to the redirect URLs.
+3. Push the schema:
    ```bash
-   supabase secrets set PADDLE_ENV=sandbox PADDLE_API_KEY=… PADDLE_WEBHOOK_SECRET=… PADDLE_PRO_PRICE_ID=pri_…
+   supabase link --project-ref <ref>
+   supabase db push
    ```
-4. **The app:** put the project URL and the anon (publishable) key in `Resources/Info.plist`. For a quick try without editing it, set `CLAUDE_BRIDGE_SUPABASE_URL` and `CLAUDE_BRIDGE_SUPABASE_ANON_KEY` in the environment.
-5. **Free Pro** for yourself or testers: insert a row into `subscriptions` with `status = 'active'` and `plan = 'lifetime'`.
-
-`deno test supabase/functions/_shared/paddle_test.ts` checks the webhook signature code.
+4. Put the project URL and the anon key in `Resources/Info.plist`. For a quick test, set `CLAUDE_BRIDGE_SUPABASE_URL` and `CLAUDE_BRIDGE_SUPABASE_ANON_KEY` in the environment instead.
 
 ## Public download
 
