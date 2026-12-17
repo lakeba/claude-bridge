@@ -7,45 +7,48 @@ struct MenuView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            header
+        VStack(alignment: .leading, spacing: 6) {
+            header.padding(.horizontal, 10).padding(.top, 4)
             if !model.snapshot.untrustedVersions.isEmpty, case .paused = model.snapshot.status {
                 untrustedBanner
             }
             if case .available(let r) = model.updater.state {
                 HStack {
                     Label("Claude Bridge \(r.version) is available.", systemImage: "arrow.down.circle.fill")
-                        .font(.caption)
                     Spacer()
                     Button("Install") { model.updater.install(r) }.controlSize(.small)
                 }
                 .padding(8)
                 .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 5)
             } else if case .downloading = model.updater.state {
-                Label("Installing the update…", systemImage: "arrow.down.circle").font(.caption)
+                Label("Installing the update…", systemImage: "arrow.down.circle").padding(.horizontal, 10)
             }
             ForEach(model.warnings, id: \.self) { w in
                 Label(w, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10)
             }
             if let err = model.lastError {
                 Label(err, systemImage: "xmark.octagon.fill")
-                    .font(.caption).foregroundStyle(.red).lineLimit(3)
+                    .font(.callout).foregroundStyle(.red).lineLimit(3)
+                    .padding(.horizontal, 10)
             }
-            Divider()
+            MenuDivider()
             profilesSection
-            Divider()
-            bridgeSection
+            MenuDivider()
+            bridgeSection.padding(.horizontal, 10)
             if !model.snapshot.inbox.isEmpty {
-                Divider()
-                inboxSection
+                MenuDivider()
+                inboxSection.padding(.horizontal, 10)
             }
-            Divider()
-            activitySection
-            Divider()
+            MenuDivider()
+            activitySection.padding(.horizontal, 10)
+            MenuDivider()
             footer
         }
-        .padding(12)
+        .font(.body)
+        .padding(5)
         .frame(width: 360)
         .fixedSize(horizontal: false, vertical: true)
         .background(GeometryReader { g in Color.clear.preference(key: MenuHeightKey.self, value: g.size.height) })
@@ -60,12 +63,12 @@ struct MenuView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: model.statusSymbol)
-                .font(.title2)
+                .font(.title3)
                 .foregroundStyle(statusColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Claude Bridge").font(.headline)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Claude Bridge")
                 Text(model.snapshot.status.detail ?? model.snapshot.status.title)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
             Toggle("", isOn: Binding(get: { model.config.enabled }, set: { model.setEnabled($0) }))
@@ -86,32 +89,28 @@ struct MenuView: View {
     private var untrustedBanner: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("A Claude Code version the bridge has not been tested with is running: \(model.snapshot.untrustedVersions.joined(separator: ", ")). The bridge stepped out of every account.")
-                .font(.caption)
+                .font(.callout)
             Button("Trust these versions and resume") { model.trustCurrentVersions() }
                 .controlSize(.small)
         }
         .padding(8)
         .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 5)
     }
 
     // MARK: Profiles
 
     private var profilesSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                SectionTitle("Profiles")
-                Spacer()
-                Button {
-                    openWindow(id: "new-profile"); activateApp()
-                } label: { Label("New", systemImage: "plus") }
-                .buttonStyle(.borderless).controlSize(.small)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Profiles").padding(.horizontal, 10)
             ForEach(model.profiles) { p in
                 ProfileRow(profile: p, account: model.accounts[p.id], status: model.statuses[p.id] ?? ProfileStatus(),
                            sessions: model.snapshot.sessions.filter { $0.accountID == p.sessionsDir }.count,
                            openDesktop: { model.openDesktop(p) },
                            openTerminal: { model.openTerminal(p) })
+                    .padding(.horizontal, 10)
             }
+            MenuItem("New Profile…") { openWindow(id: "new-profile"); activateApp() }
         }
     }
 
@@ -122,12 +121,11 @@ struct MenuView: View {
             HStack {
                 SectionTitle("Sessions")
                 Spacer()
-                Text("Allowed").font(.caption2).foregroundStyle(.secondary)
+                Text("Allowed").font(.callout).foregroundStyle(.secondary)
             }
             let accounts = model.config.accounts.filter { $0.enabled && !model.sessions(in: $0).isEmpty }
             if accounts.isEmpty {
-                Text("No Claude Code sessions are running.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("No Claude Code sessions are running.").foregroundStyle(.secondary)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
@@ -146,7 +144,7 @@ struct MenuView: View {
             .frame(height: min(260, listHeight))
             .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
             Text("From an allowed session, message \"\(model.config.bridgeName)\" with \"@Session name: text\".")
-                .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -178,11 +176,11 @@ struct MenuView: View {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.right")
                     .rotationEffect(.degrees(isExpanded(a) ? 90 : 0))
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .frame(width: 10)
-                Text(a.label).font(.caption.weight(.semibold))
+                Text(a.label).fontWeight(.medium)
                 Text("\(all.count) session\(all.count == 1 ? "" : "s") · \(allowed) allowed")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .foregroundStyle(.secondary)
                 Spacer()
             }
             .contentShape(Rectangle())
@@ -201,7 +199,6 @@ struct MenuView: View {
             Toggle("", isOn: Binding(get: { model.isAllowed(s) }, set: { model.setAllowed(s, $0) }))
                 .toggleStyle(.checkbox).labelsHidden()
         }
-        .font(.callout)
         .padding(.leading, 14)
     }
 
@@ -212,7 +209,7 @@ struct MenuView: View {
             HStack {
                 SectionTitle("Replies to you")
                 if model.unreadReplies > 0 {
-                    Text("\(model.unreadReplies) new").font(.caption2.weight(.semibold))
+                    Text("\(model.unreadReplies) new").font(.caption.weight(.semibold))
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Color.accentColor, in: Capsule()).foregroundStyle(.white)
                 }
@@ -221,7 +218,7 @@ struct MenuView: View {
                     .buttonStyle(.borderless).controlSize(.small)
             }
             ForEach(model.snapshot.inbox.prefix(2)) { m in
-                Text("\(m.from): \(m.text)").font(.caption).lineLimit(2)
+                Text("\(m.from): \(m.text)").font(.callout).lineLimit(2)
             }
         }
     }
@@ -234,18 +231,18 @@ struct MenuView: View {
                 SectionTitle("Activity")
                 Spacer()
                 Text("\(model.snapshot.forwarded) forwarded · \(model.snapshot.rejected) not delivered")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.secondary)
             }
             let events = model.snapshot.events.filter { $0.kind != .info }.prefix(5)
             if events.isEmpty {
-                Text("Nothing yet.").font(.caption).foregroundStyle(.secondary)
+                Text("Nothing yet.").foregroundStyle(.secondary)
             }
             ForEach(Array(events)) { e in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: icon(e.kind)).foregroundStyle(color(e.kind)).font(.caption2)
-                    Text(e.text).font(.caption).lineLimit(2)
+                    Image(systemName: icon(e.kind)).foregroundStyle(color(e.kind)).font(.callout)
+                    Text(e.text).font(.callout).lineLimit(2)
                     Spacer()
-                    Text(e.date, style: .time).font(.caption2).foregroundStyle(.secondary)
+                    Text(e.date, style: .time).font(.callout).foregroundStyle(.secondary)
                 }
             }
         }
@@ -276,15 +273,15 @@ struct MenuView: View {
     // MARK: Footer
 
     private var footer: some View {
-        HStack {
-            Button("Message…") { openWindow(id: "messages"); activateApp() }
-            Button("Settings…") { openSettings(); activateApp() }
-            Button("Log") { NSWorkspace.shared.open(model.logFileURL) }
-            Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
+        VStack(spacing: 0) {
+            MenuItem("Message a Session…") { openWindow(id: "messages"); activateApp() }
+            MenuItem("Settings…", shortcut: "⌘,") { openSettings(); activateApp() }
+                .keyboardShortcut(",", modifiers: .command)
+            MenuItem("Open Log") { NSWorkspace.shared.open(model.logFileURL) }
+            MenuDivider()
+            MenuItem("Quit Claude Bridge", shortcut: "⌘Q") { NSApp.terminate(nil) }
+                .keyboardShortcut("q", modifiers: .command)
         }
-        .buttonStyle(.borderless)
-        .controlSize(.small)
     }
 }
 
@@ -292,7 +289,7 @@ struct SectionTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        Text(text).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
     }
 }
 
@@ -306,7 +303,7 @@ struct ProfileRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ProfileBadge(profile: profile, account: account)
+            ProfileBadge(profile: profile, account: account, size: 32)
                 .overlay(alignment: .bottomTrailing) {
                     if status.desktopRunning {
                         Circle().fill(.green).frame(width: 8, height: 8)
@@ -314,11 +311,11 @@ struct ProfileRow: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 1) {
-                Text(profile.displayName).font(.callout)
+                Text(profile.displayName)
                 if let email = account?.email {
-                    Text(email).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(email).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
-                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             if profile.desktop != nil {
@@ -372,5 +369,46 @@ private struct MenuWindowSizer: NSViewRepresentable {
             content.size.height = height
             window.setFrame(window.frameRect(forContentRect: content), display: true, animate: false)
         }
+    }
+}
+
+/// A full-width menu row that highlights on hover, like the items of a native menu.
+struct MenuItem: View {
+    let title: String
+    var shortcut: String?
+    let action: () -> Void
+    @State private var hover = false
+
+    init(_ title: String, shortcut: String? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.shortcut = shortcut
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                Spacer()
+                if let shortcut {
+                    Text(shortcut).foregroundStyle(hover ? Color.white.opacity(0.75) : Color.secondary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(hover ? Color.white : Color.primary)
+            .background(hover ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// A native-looking menu separator (inset, hairline).
+struct MenuDivider: View {
+    var body: some View {
+        Divider().padding(.horizontal, 10).padding(.vertical, 2)
     }
 }
