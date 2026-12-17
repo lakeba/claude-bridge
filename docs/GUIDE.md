@@ -142,7 +142,7 @@ Every run of a scheduled task is a new Code session, so a Claude for Mac sidebar
 
 Running, starred and allowed sessions are never touched. **Show** lists what each group holds. Then choose **Archive** (default: they stay in Claude's archive, so you can get them back) or **Delete** (entries and history go to the Trash), and when: **when that Claude next closes** (default, nothing is interrupted) or **now**, which restarts it and refuses while one of its sessions is working. Claude for Mac only accepts these changes while it's closed.
 
-Scheduled-task runs are also left out of the menu's session list and the Move window.
+Scheduled-task runs are also left out of the menu's session list and the Move window. The menu lists running sessions by account; sessions in each Claude's sidebar that aren't running are under **Inactive sessions** at the end of the list, collapsed: click one to open it in its Claude.
 
 ## Doctor
 

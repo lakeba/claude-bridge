@@ -119,7 +119,7 @@ struct MenuView: View {
             ForEach(model.profiles) { p in
                 ProfileRow(profile: p, account: model.accounts[p.id], photo: model.photos[p.id], status: model.statuses[p.id] ?? ProfileStatus(),
                            hasDesktop: model.claudeAppInstalled, hasCode: model.claudeCLIInstalled,
-                           sessions: model.snapshot.sessions.filter { $0.accountID == p.sessionsDir }.count,
+                           sessions: model.config.account(p.sessionsDir ?? "").map { model.sessions(in: $0).count } ?? 0,
                            todayCost: model.cost(of: p, in: .today),
                            openDesktop: { model.openDesktop(p) },
                            openTerminal: { model.openTerminal(p) })
@@ -139,7 +139,8 @@ struct MenuView: View {
                 Text("Allowed").font(.callout).foregroundStyle(.secondary)
             }
             // Smaller groups first, so a long list never pushes another account out of sight.
-            let accounts = model.config.accounts.filter { $0.enabled && (!model.sessions(in: $0).isEmpty || !model.idleSidebarSessions(in: $0).isEmpty) }
+            let accounts = model.config.accounts.filter { $0.enabled && !model.sessions(in: $0).isEmpty }
+            let inactive = model.config.accounts.filter { $0.enabled && !model.idleSidebarSessions(in: $0).isEmpty }
                 .sorted { model.sessions(in: $0).count < model.sessions(in: $1).count }
             if accounts.isEmpty {
                 Text("No Claude Code sessions are running.").foregroundStyle(.secondary)
@@ -149,8 +150,8 @@ struct MenuView: View {
                     ForEach(accounts) { account in
                         accountHeader(account)
                         ForEach(visibleSessions(account)) { s in sessionRow(s) }
-                        if isExpanded(account) { idleRows(account) }
                     }
+                    if !inactive.isEmpty { inactiveSection(inactive) }
                 }
                 .padding(.trailing, 4)
                 .background(GeometryReader { g in
@@ -197,8 +198,7 @@ struct MenuView: View {
                     .font(.caption.weight(.semibold))
                     .frame(width: 10)
                 Text(ProfileNaming.titleCase(a.label)).fontWeight(.medium)
-                let idle = model.idleSidebarSessions(in: a).count
-                Text("\(all.count) running\(idle > 0 ? " · \(idle) not running" : "") · \(allowed) allowed")
+                Text("\(all.count) session\(all.count == 1 ? "" : "s") · \(allowed) allowed")
                     .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -211,6 +211,30 @@ struct MenuView: View {
     }
 
     @State private var showAllIdle: Set<String> = []
+    @AppStorage("inactiveExpanded") private var inactiveExpanded = false
+
+    /// One collapsed row at the end: sessions in each Claude's sidebar that aren't running.
+    @ViewBuilder private func inactiveSection(_ accounts: [AccountConfig]) -> some View {
+        let total = accounts.reduce(0) { $0 + model.idleSidebarSessions(in: $1).count }
+        Button { withAnimation(.snappy(duration: 0.15)) { inactiveExpanded.toggle() } } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.right").rotationEffect(.degrees(inactiveExpanded ? 90 : 0))
+                    .font(.caption.weight(.semibold)).frame(width: 10)
+                Text("Inactive sessions").fontWeight(.medium)
+                Text("\(total)").foregroundStyle(.secondary)
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 6)
+        .help("Sessions in Claude's sidebar that aren't running. Click one to open it.")
+        if inactiveExpanded {
+            ForEach(accounts) { a in
+                Text(ProfileNaming.titleCase(a.label)).font(.callout).foregroundStyle(.secondary).padding(.leading, 14).padding(.top, 2)
+                idleRows(a)
+            }
+        }
+    }
 
     /// Sessions in that account's Claude sidebar that aren't running: greyed, click to open them there.
     @ViewBuilder private func idleRows(_ a: AccountConfig) -> some View {
