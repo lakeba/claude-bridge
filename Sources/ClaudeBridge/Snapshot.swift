@@ -1,0 +1,41 @@
+import AppKit
+import SwiftUI
+import BridgeCore
+
+/// Developer aid: `ClaudeBridge --snapshot <folder>` draws the menu and every Settings tab
+/// into PNG files and quits. The bridge is not started, so nothing is registered anywhere.
+@MainActor
+enum Snapshot {
+    static var folder: String? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    static func run(model: AppModel, into folder: String) {
+        model.previewScan()
+        let views: [(String, AnyView)] = [
+            ("menu", AnyView(MenuView(model: model))),
+            ("settings-general", AnyView(GeneralTab(model: model).frame(width: 620, height: 440))),
+            ("settings-profiles", AnyView(ProfilesTab(model: model).frame(width: 620, height: 440))),
+            ("settings-bridge", AnyView(BridgeTab(model: model).frame(width: 620, height: 440))),
+            ("settings-about", AnyView(AboutTab(model: model).frame(width: 620, height: 440))),
+            ("new-profile", AnyView(NewProfileView(model: model))),
+        ]
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (name, view) in views {
+            let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
+            host.frame = NSRect(origin: .zero, size: host.fittingSize)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            host.display()
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { continue }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let path = (folder as NSString).appendingPathComponent("\(name).png")
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            print("wrote \(path)")
+        }
+        exit(0)
+    }
+}

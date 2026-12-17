@@ -1,0 +1,122 @@
+import Foundation
+import Darwin
+
+/// A live Claude Code session read from an account's session registry (`<pid>.json`).
+public struct SessionRecord: Hashable, Identifiable, Sendable {
+    public var accountID: String
+    public var pid: Int32
+    public var name: String
+    public var socketPath: String?
+    public var version: String?
+    public var peerProtocol: Int?
+    public var status: String?
+    public var kind: String?
+
+    public var id: String { "\(accountID)#\(pid)" }
+
+    public init(accountID: String, pid: Int32, name: String, socketPath: String?, version: String? = nil,
+                peerProtocol: Int? = nil, status: String? = nil, kind: String? = nil) {
+        self.accountID = accountID
+        self.pid = pid
+        self.name = name
+        self.socketPath = socketPath
+        self.version = version
+        self.peerProtocol = peerProtocol
+        self.status = status
+        self.kind = kind
+    }
+}
+
+public enum Registry {
+    public static func isAlive(_ pid: Int32) -> Bool {
+        pid > 0 && (kill(pid, 0) == 0 || errno == EPERM)
+    }
+
+    /// Live sessions with an inbox socket in one account, excluding the bridge's own pid.
+    public static func scan(_ account: AccountConfig, excludingPID ownPID: Int32) -> [SessionRecord] {
+        let dir = account.sessionsDir
+        guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return [] }
+        var out: [SessionRecord] = []
+        for file in files where file.hasSuffix(".json") {
+            let path = (dir as NSString).appendingPathComponent(file)
+            guard let data = FileManager.default.contents(atPath: path),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let pidNum = obj["pid"] as? NSNumber else { continue }
+            let pid = pidNum.int32Value
+            guard pid != ownPID, isAlive(pid) else { continue }
+            out.append(SessionRecord(
+                accountID: account.id,
+                pid: pid,
+                name: (obj["name"] as? String) ?? "pid \(pid)",
+                socketPath: obj["messagingSocketPath"] as? String,
+                version: obj["version"] as? String,
+                peerProtocol: (obj["peerProtocol"] as? NSNumber)?.intValue,
+                status: obj["status"] as? String,
+                kind: obj["kind"] as? String))
+        }
+        return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// The process start time as Claude Code records it: `ps -o lstart=` in UTC.
+    public static func procStartUTC(_ pid: Int32) -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/ps")
+        p.arguments = ["-o", "lstart=", "-p", String(pid)]
+        var env = ProcessInfo.processInfo.environment
+        env["TZ"] = "UTC"
+        p.environment = env
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public static func entryPath(_ account: AccountConfig, pid: Int32) -> String {
+        (account.sessionsDir as NSString).appendingPathComponent("\(pid).json")
+    }
+
+    /// Writes (or refreshes) the bridge's own entry in one account's registry.
+    public static func writeEntry(_ account: AccountConfig, name: String, pid: Int32, sessionID: String, procStart: String,
+                                  startedAt: Date, socketPath: String, version: String, cwd: String) throws {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let started = Int64(startedAt.timeIntervalSince1970 * 1000)
+        let rec: [String: Any] = [
+            "pid": Int(pid), "sessionId": sessionID, "cwd": cwd,
+            "startedAt": started, "procStart": procStart, "version": version,
+            "peerProtocol": 1, "peerFeatures": [String](), "kind": "interactive", "entrypoint": "cli",
+            "pidDomain": "darwin", "asksForConvertedSkills": NSNull(),
+            "messagingSocketPath": socketPath, "name": name, "nameSource": "user",
+            "nameSince": started, "status": "idle", "updatedAt": now, "statusUpdatedAt": now,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: rec)
+        try data.write(to: URL(fileURLWithPath: entryPath(account, pid: pid)), options: .atomic)
+    }
+
+    public static func removeEntry(_ account: AccountConfig, pid: Int32) {
+        try? FileManager.default.removeItem(atPath: entryPath(account, pid: pid))
+    }
+
+    /// Removes entries left behind by earlier bridge runs that died without cleaning up:
+    /// only entries carrying one of the bridge's names, whose pid is no longer alive.
+    @discardableResult
+    public static func removeStaleBridgeEntries(_ account: AccountConfig, bridgeNames: Set<String>) -> Int {
+        let dir = account.sessionsDir
+        guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return 0 }
+        var removed = 0
+        for file in files where file.hasSuffix(".json") {
+            let path = (dir as NSString).appendingPathComponent(file)
+            guard let data = FileManager.default.contents(atPath: path),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let name = obj["name"] as? String, bridgeNames.contains(name),
+                  (obj["entrypoint"] as? String) == "cli",
+                  let pid = (obj["pid"] as? NSNumber)?.int32Value, !isAlive(pid) else { continue }
+            try? FileManager.default.removeItem(atPath: path)
+            if let sock = obj["messagingSocketPath"] as? String { unlink(sock) }
+            removed += 1
+        }
+        return removed
+    }
+}

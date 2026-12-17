@@ -1,0 +1,56 @@
+import SwiftUI
+import AppKit
+import BridgeCore
+
+@main
+struct ClaudeBridgeApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuView(model: delegate.model)
+        } label: {
+            Image(systemName: delegate.model.statusSymbol)
+        }
+        .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView(model: delegate.model)
+        }
+
+        Window("New Profile", id: "new-profile") {
+            NewProfileView(model: delegate.model)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel(startBridge: Snapshot.folder == nil)
+    private var sigterm: DispatchSourceSignal?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let folder = Snapshot.folder { Snapshot.run(model: model, into: folder) }
+        signal(SIGPIPE, SIG_IGN)
+        // `launchctl`/`kill` send SIGTERM: leave the registries clean before exiting.
+        signal(SIGTERM, SIG_IGN)
+        let src = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        src.setEventHandler { [weak self] in
+            self?.model.shutdown()
+            exit(0)
+        }
+        src.resume()
+        sigterm = src
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.shutdown()
+    }
+}
+
+/// Brings this accessory app forward so a window it opens is not hidden behind others.
+@MainActor func activateApp() {
+    NSApp.activate(ignoringOtherApps: true)
+}
