@@ -112,14 +112,16 @@ enum ProfileColor {
 
 struct ProfileBadge: View {
     let profile: ClaudeProfile
+    var account: AccountInfo? = nil
     var size: CGFloat = 22
     var body: some View {
         ZStack {
             Circle().fill(ProfileColor.color(for: profile).gradient)
-            Text(profile.isDefault ? "D" : String(profile.name.prefix(1)).uppercased())
-                .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
+            Text(account?.initials ?? (profile.isDefault ? "D" : String(profile.name.prefix(1)).uppercased()))
+                .font(.system(size: size * ((account?.initials?.count ?? 1) > 1 ? 0.42 : 0.5), weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
         }
         .frame(width: size, height: size)
+        .help(account.map { [$0.fullName ?? $0.displayName, $0.email].compactMap { $0 }.joined(separator: "\n") } ?? profile.displayName)
     }
 }

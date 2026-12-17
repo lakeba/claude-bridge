@@ -17,6 +17,7 @@ final class AppModel {
     var lastNotes: [String] = []
     var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
     var instances: [DesktopInstance] = []
+    var accounts: [String: AccountInfo] = [:]
     let updater = Updater()
     /// Replies already seen in the Messages window.
     var readInboxCount = 0
@@ -79,6 +80,7 @@ final class AppModel {
         profiles = ProfileManager.allProfiles()
         let ps = ProfileManager.runningCommands()
         instances = DesktopInstances.find(in: ps, profiles: profiles)
+        accounts = Dictionary(uniqueKeysWithValues: profiles.compactMap { p in AccountInfo.read(for: p).map { (p.id, $0) } })
         let shared = DesktopInstances.sharedAccounts(profiles)
         var st: [String: ProfileStatus] = [:]
         for p in profiles {

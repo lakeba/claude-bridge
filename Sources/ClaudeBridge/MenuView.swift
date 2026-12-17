@@ -102,7 +102,7 @@ struct MenuView: View {
                 .buttonStyle(.borderless).controlSize(.small)
             }
             ForEach(model.profiles) { p in
-                ProfileRow(profile: p, status: model.statuses[p.id] ?? ProfileStatus(),
+                ProfileRow(profile: p, account: model.accounts[p.id], status: model.statuses[p.id] ?? ProfileStatus(),
                            sessions: model.snapshot.sessions.filter { $0.accountID == p.sessionsDir }.count,
                            openDesktop: { model.openDesktop(p) },
                            openTerminal: { model.openTerminal(p) })
@@ -127,28 +127,76 @@ struct MenuView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(accounts) { account in
-                        Text(account.label).font(.caption).foregroundStyle(.secondary).padding(.top, 2)
-                        ForEach(model.sessions(in: account)) { s in
-                            HStack(spacing: 6) {
-                                Circle().fill(s.status == "busy" ? Color.orange : Color.green).frame(width: 6, height: 6)
-                                Text(s.name).lineLimit(1).truncationMode(.middle)
-                                Spacer()
-                                Toggle("", isOn: Binding(get: { model.isAllowed(s) }, set: { model.setAllowed(s, $0) }))
-                                    .toggleStyle(.checkbox).labelsHidden()
-                            }
-                            .font(.callout)
-                        }
+                        accountHeader(account)
+                        ForEach(visibleSessions(account)) { s in sessionRow(s) }
                     }
                 }
                 .padding(.trailing, 4)
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: ListHeightKey.self, value: g.size.height)
+                })
             }
             // A menu bar window takes each view's smallest height, and a ScrollView's is almost
-            // zero: give the list a real height (its rows, up to 260 pt) or it disappears.
-            .frame(height: min(260, CGFloat(accounts.flatMap { model.sessions(in: $0) }.count) * 24
-                                    + CGFloat(accounts.count) * 22))
+            // zero: size it to its measured content (up to 260 pt) or the list disappears.
+            .frame(height: min(260, listHeight))
+            .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
             Text("From an allowed session, message \"\(model.config.bridgeName)\" with \"@Session name: text\".")
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    @State private var listHeight: CGFloat = 60
+
+    /// Account groups the user opened. Closed groups still show their allowed sessions.
+    @AppStorage("expandedAccounts") private var expandedAccounts = ""
+
+    private func isExpanded(_ a: AccountConfig) -> Bool {
+        expandedAccounts.split(separator: "\n").contains { $0 == a.id }
+    }
+
+    private func toggle(_ a: AccountConfig) {
+        var set = Set(expandedAccounts.split(separator: "\n").map(String.init))
+        if set.contains(a.id) { set.remove(a.id) } else { set.insert(a.id) }
+        expandedAccounts = set.sorted().joined(separator: "\n")
+    }
+
+    private func visibleSessions(_ a: AccountConfig) -> [SessionRecord] {
+        let all = model.sessions(in: a)
+        return isExpanded(a) ? all : all.filter { model.isAllowed($0) }
+    }
+
+    private func accountHeader(_ a: AccountConfig) -> some View {
+        let all = model.sessions(in: a)
+        let allowed = all.filter { model.isAllowed($0) }.count
+        return Button { withAnimation(.snappy(duration: 0.15)) { toggle(a) } } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(.degrees(isExpanded(a) ? 90 : 0))
+                    .font(.caption2.weight(.semibold))
+                    .frame(width: 10)
+                Text(a.label).font(.caption.weight(.semibold))
+                Text("\(all.count) session\(all.count == 1 ? "" : "s") · \(allowed) allowed")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .padding(.top, 2)
+        .help(isExpanded(a) ? "Show only allowed sessions" : "Show all sessions")
+    }
+
+    private func sessionRow(_ s: SessionRecord) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(s.status == "busy" ? Color.orange : Color.green).frame(width: 6, height: 6)
+            Text(s.name).lineLimit(1).truncationMode(.middle)
+            Spacer()
+            Toggle("", isOn: Binding(get: { model.isAllowed(s) }, set: { model.setAllowed(s, $0) }))
+                .toggleStyle(.checkbox).labelsHidden()
+        }
+        .font(.callout)
+        .padding(.leading, 14)
     }
 
     // MARK: Inbox
@@ -244,6 +292,7 @@ struct SectionTitle: View {
 
 struct ProfileRow: View {
     let profile: ClaudeProfile
+    let account: AccountInfo?
     let status: ProfileStatus
     let sessions: Int
     let openDesktop: () -> Void
@@ -251,7 +300,7 @@ struct ProfileRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ProfileBadge(profile: profile)
+            ProfileBadge(profile: profile, account: account)
                 .overlay(alignment: .bottomTrailing) {
                     if status.desktopRunning {
                         Circle().fill(.green).frame(width: 8, height: 8)
@@ -260,7 +309,10 @@ struct ProfileRow: View {
                 }
             VStack(alignment: .leading, spacing: 1) {
                 Text(profile.displayName).font(.callout)
-                Text(subtitle).font(.caption2).foregroundStyle(.secondary)
+                if let email = account?.email {
+                    Text(email).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             if profile.desktop != nil {
@@ -285,4 +337,9 @@ struct ProfileRow: View {
         if profile.code != nil { parts.append(sessions == 1 ? "1 Code session" : "\(sessions) Code sessions") }
         return parts.joined(separator: " · ")
     }
+}
+
+private struct ListHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

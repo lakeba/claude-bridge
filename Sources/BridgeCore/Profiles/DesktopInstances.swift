@@ -68,3 +68,43 @@ public enum DesktopInstances {
         return id
     }
 }
+
+/// The Claude account a profile is signed in to, as Claude Code records it in the profile's
+/// `.claude.json` (`oauthAccount`). Only descriptive fields are read; credentials live in the
+/// Keychain and are never touched.
+public struct AccountInfo: Hashable, Sendable {
+    public var fullName: String?
+    public var displayName: String?
+    public var email: String?
+    public var organization: String?
+    public var plan: String?
+
+    /// Initials the way claude.ai shows them: first letters of the first and last name.
+    public var initials: String? {
+        let words = (fullName ?? displayName ?? "").split(separator: " ").filter { !$0.isEmpty }
+        guard let first = words.first?.first else { return nil }
+        let last = words.count > 1 ? words.last!.first.map(String.init) ?? "" : ""
+        return (String(first) + last).uppercased()
+    }
+
+    public var summary: String? {
+        [email, plan ?? organization].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+    }
+
+    public static func read(for p: ClaudeProfile) -> AccountInfo? {
+        guard let c = p.code else { return nil }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let file = p.isDefault ? "\(home)/.claude.json" : (c.configDir as NSString).appendingPathComponent(".claude.json")
+        guard let data = FileManager.default.contents(atPath: file),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let a = obj["oauthAccount"] as? [String: Any] else { return nil }
+        let info = AccountInfo(fullName: a["fullName"] as? String, displayName: a["displayName"] as? String,
+                               email: a["emailAddress"] as? String, organization: a["organizationName"] as? String,
+                               plan: a["planDisplayName"] as? String)
+        return info.email == nil && info.fullName == nil ? nil : info
+    }
+}
+
+extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

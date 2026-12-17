@@ -96,7 +96,7 @@ struct ProfilesTab: View {
             VStack(spacing: 0) {
                 List(model.profiles, selection: $selection) { p in
                     HStack(spacing: 8) {
-                        ProfileBadge(profile: p, size: 20)
+                        ProfileBadge(profile: p, account: model.accounts[p.id], size: 20)
                         VStack(alignment: .leading) {
                             Text(p.displayName)
                             Text(p.isDefault ? "Stock install" : p.type).font(.caption).foregroundStyle(.secondary)
@@ -163,6 +163,16 @@ private struct ProfileDetail: View {
                 }
             }
             Section(profile.displayName) {
+                if let a = model.accounts[profile.id] {
+                    LabeledContent("Claude account") {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(a.fullName ?? a.displayName ?? "")
+                            if let s = a.summary { Text(s).font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                } else if profile.code != nil {
+                    LabeledContent("Claude account", value: "Not signed in to Claude Code")
+                }
                 if let d = profile.desktop {
                     LabeledContent("Desktop") {
                         HStack {
