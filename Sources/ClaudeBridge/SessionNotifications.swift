@@ -26,18 +26,28 @@ extension AppModel {
         for e in sessionWatcher.update(all) { notify(about: e) }
     }
 
-    private func notify(about e: SessionWatcher.Event) {
+    /// One sample per profile, on a running session of it, routed like a real one.
+    func sendTestNotifications() {
+        for a in config.accounts.filter(\.enabled) {
+            guard let s = Registry.scan(a, excludingPID: getpid())
+                .filter({ !(($0.name == config.bridgeName) && Registry.isBridgeProcess($0.pid)) })
+                .sorted(by: { ($0.entrypoint == "cli" ? 0 : 1) < ($1.entrypoint == "cli" ? 0 : 1) }).first else { continue }
+            notify(about: SessionWatcher.Event(kind: .finished, session: s, workedFor: 240), test: true)
+        }
+    }
+
+    private func notify(about e: SessionWatcher.Event, test: Bool = false) {
         let s = e.session
         guard let a = config.account(s.accountID), let p = profile(forAccount: a), !NotifyPrefs.muted.contains(p.id) else { return }
         if e.kind == .finished, !NotifyPrefs.finished { return }
         if e.kind == .needsAnswer, !NotifyPrefs.waiting { return }
         // Not for a session whose Claude you're looking at.
-        if NotifyPrefs.skipFront, s.entrypoint == "claude-desktop",
+        if !test, NotifyPrefs.skipFront, s.entrypoint == "claude-desktop",
            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
            instances.contains(where: { $0.profileID == p.id && $0.pid == front }) { return }
 
         let c = UNMutableNotificationContent()
-        c.title = e.kind == .finished ? "\(s.name) finished" : "\(s.name) needs your answer"
+        c.title = (test ? "Test: " : "") + (e.kind == .finished ? "\(s.name) finished" : "\(s.name) needs your answer")
         var parts = [p.displayName]
         if let cwd = s.cwd { parts.append((cwd as NSString).lastPathComponent) }
         if e.kind == .finished, e.workedFor >= 60 { parts.append("worked \(Int(e.workedFor / 60)) min") }
@@ -111,6 +121,7 @@ struct NotificationsTab: View {
                     Toggle(isOn: $finished) { label("When a session finishes", "After it's worked at least 30 seconds, so quick replies stay quiet.") }
                     Toggle(isOn: $waiting) { label("When a session needs your answer", "When Claude Code reports it's waiting on you, such as for a permission.") }
                     Toggle(isOn: $skipFront) { label("Not while that Claude is in front", "You're already looking at it.") }
+                    HStack { Spacer(); Button("Send Test Notifications") { model.sendTestNotifications() } }
                 }
                 Section("Profiles") {
                     ForEach(model.profiles.filter { $0.code != nil }) { p in

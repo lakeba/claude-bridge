@@ -4,7 +4,10 @@ import Foundation
 /// a session that worked a while and is now idle, or one that now waits for you.
 public struct SessionWatcher {
     public enum Kind: String, Sendable { case finished, needsAnswer }
-    public struct Event: Sendable { public var kind: Kind; public var session: SessionRecord; public var workedFor: TimeInterval }
+    public struct Event: Sendable {
+        public var kind: Kind; public var session: SessionRecord; public var workedFor: TimeInterval
+        public init(kind: Kind, session: SessionRecord, workedFor: TimeInterval) { self.kind = kind; self.session = session; self.workedFor = workedFor }
+    }
 
     /// Quick replies stay quiet.
     public var minimumWork: TimeInterval = 30
