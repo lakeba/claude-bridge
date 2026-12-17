@@ -26,6 +26,21 @@ enum Snapshot {
             ("messages", AnyView(MessagesView(model: model))),
         ]
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        // The menu bar icon, on a light and a dark strip.
+        for (name, appearance) in [("menubar-light", NSAppearance.Name.aqua), ("menubar-dark", .darkAqua)] {
+            let icon = model.menuBarImage
+            let strip = NSImage(size: NSSize(width: icon.size.width + 16, height: 24), flipped: false) { r in
+                NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+                    (appearance == .aqua ? NSColor(white: 0.93, alpha: 1) : NSColor(white: 0.16, alpha: 1)).setFill()
+                    r.fill()
+                    icon.draw(in: NSRect(x: 8, y: 3, width: icon.size.width, height: icon.size.height))
+                }
+                return true
+            }
+            if let tiff = strip.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: (folder as NSString).appendingPathComponent("\(name).png")))
+            }
+        }
         for (name, view) in views {
             let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
             host.frame = NSRect(origin: .zero, size: host.fittingSize)

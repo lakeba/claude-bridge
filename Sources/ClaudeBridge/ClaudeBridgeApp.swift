@@ -10,7 +10,7 @@ struct ClaudeBridgeApp: App {
         MenuBarExtra {
             MenuView(model: delegate.model)
         } label: {
-            Image(systemName: delegate.model.statusSymbol)
+            Image(nsImage: delegate.model.menuBarImage)
         }
         .menuBarExtraStyle(.window)
 
