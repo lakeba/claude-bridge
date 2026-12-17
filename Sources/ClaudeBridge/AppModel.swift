@@ -20,6 +20,7 @@ final class AppModel {
     var accounts: [String: AccountInfo] = [:]
     var photos: [String: NSImage] = [:]
     let updater = Updater()
+    let account = AccountService()
     /// Replies already seen in the Messages window.
     var readInboxCount = 0
 
@@ -38,6 +39,8 @@ final class AppModel {
         service.start()
         updater.beforeInstall = { [weak self] in self?.shutdown() }
         updater.start()
+        account.onPlanChange = { [weak self] in self?.applyPlan() }
+        account.start()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshProfiles() }
         }
@@ -247,8 +250,28 @@ final class AppModel {
 
     func persist() {
         do { try ConfigStore.save(config) } catch { lastError = "Could not save settings: \(error.localizedDescription)" }
-        service.update(config: config)
+        service.update(config: bridgeConfig)
     }
+
+    /// The configuration the bridge runs with: on the free plan it joins at most two accounts.
+    var bridgeConfig: BridgeConfig {
+        guard !account.allows(.bridgeBeyondTwoAccounts) else { return config }
+        var c = config
+        var joined = 0
+        for i in c.accounts.indices where c.accounts[i].enabled {
+            joined += 1
+            if joined > ProFeature.freeBridgeAccounts { c.accounts[i].enabled = false }
+        }
+        return c
+    }
+
+    /// Whether another profile can be created on the current plan.
+    var canAddProfile: Bool {
+        account.allows(.unlimitedProfiles) || profiles.count < ProFeature.freeProfileLimit
+    }
+
+    /// Re-applies plan limits (after sign-in, sign-out or a plan change).
+    func applyPlan() { service.update(config: bridgeConfig) }
 
     // MARK: - Login item
 

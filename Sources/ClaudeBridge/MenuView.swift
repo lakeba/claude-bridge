@@ -9,6 +9,10 @@ struct MenuView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header.padding(.horizontal, 10).padding(.top, 4)
+            if Backend.isConfigured {
+                MenuDivider()
+                MenuAccountSection(model: model)
+            }
             if !model.snapshot.untrustedVersions.isEmpty, case .paused = model.snapshot.status {
                 untrustedBanner
             }
@@ -110,7 +114,7 @@ struct MenuView: View {
                            openTerminal: { model.openTerminal(p) })
                     .padding(.horizontal, 10)
             }
-            MenuItem("New Profile…") { openWindow(id: "new-profile"); activateApp() }
+            MenuItem(model.canAddProfile ? "New Profile…" : "New Profile… (Pro)") { openWindow(id: "new-profile"); activateApp() }
         }
     }
 
@@ -274,7 +278,9 @@ struct MenuView: View {
 
     private var footer: some View {
         VStack(spacing: 0) {
-            MenuItem("Message a Session…") { openWindow(id: "messages"); activateApp() }
+            MenuItem(model.account.allows(.messages) ? "Message a Session…" : "Message a Session… (Pro)") {
+                openWindow(id: "messages"); activateApp()
+            }
             MenuItem("Settings…", shortcut: "⌘,") { openSettings(); activateApp() }
                 .keyboardShortcut(",", modifiers: .command)
             MenuItem("Open Log") { NSWorkspace.shared.open(model.logFileURL) }

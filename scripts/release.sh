@@ -25,6 +25,11 @@ swift test
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(( $(git rev-list --count HEAD) + 1 ))" Resources/Info.plist
 scripts/build-app.sh
 
+# DMG for downloads (notarized when a Developer ID and NOTARY_PROFILE are available; this
+# also staples the app, so the update zip below carries the ticket).
+scripts/make-dmg.sh "$VERSION"
+DMG="build.noindex/Claude-Bridge-$VERSION.dmg"
+
 ZIP="build.noindex/Claude-Bridge-$VERSION.zip"
 rm -f "$ZIP" "$ZIP.sig"
 ditto -c -k --keepParent "build.noindex/Claude Bridge.app" "$ZIP"
@@ -34,5 +39,5 @@ git add Resources/Info.plist
 git commit -m "Release $VERSION"
 git tag "$TAG"
 git push origin main "$TAG"
-gh release create "$TAG" "$ZIP" "$ZIP.sig" --title "Claude Bridge $VERSION" --notes "$NOTES"
+gh release create "$TAG" "$ZIP" "$ZIP.sig" "$DMG" --title "Claude Bridge $VERSION" --notes "$NOTES"
 echo "Released $TAG"

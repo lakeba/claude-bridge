@@ -7,6 +7,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralTab(model: model).tabItem { Label("General", systemImage: "gearshape") }
+            AccountTab(model: model).tabItem { Label("Account", systemImage: "person.crop.circle") }
             ProfilesTab(model: model).tabItem { Label("Profiles", systemImage: "person.2") }
             BridgeTab(model: model).tabItem { Label("Bridge", systemImage: "point.3.connected.trianglepath.dotted") }
             AboutTab(model: model).tabItem { Label("About", systemImage: "info.circle") }

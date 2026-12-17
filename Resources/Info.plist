@@ -28,5 +28,20 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Private project.</string>
+	<key>SupabaseURL</key>
+	<string></string>
+	<key>SupabaseAnonKey</key>
+	<string></string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Claude Bridge sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>claudebridge</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

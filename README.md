@@ -118,6 +118,65 @@ The app is signed ad hoc. For a notarized build, which would let it open on anot
 
 CI (`.github/workflows/ci.yml`) builds and tests every push to `main`. Note that macOS runners use GitHub Actions minutes faster than Linux ones on private repositories.
 
+## Accounts and Pro
+
+Users sign in to Claude Bridge, like Tailscale, with Apple or Google in the browser. That tells you who your users are and which Macs they run the app on. **Pro** unlocks:
+- messages from the menu bar;
+- more than two profiles;
+- the bridge across three or more accounts.
+
+The free plan keeps the bridge, two profiles and updates.
+
+While `SupabaseURL` and `SupabaseAnonKey` in `Resources/Info.plist` are empty, accounts are off and every feature is available. That's how development builds run.
+
+How it fits together:
+- **Supabase** handles sign-in (Apple, Google, PKCE through the browser, redirecting to `claudebridge://auth-callback`) and the tables:
+  - `devices`: who runs the app, which version, on which Mac;
+  - `subscriptions`: the Pro state, written only by the webhook.
+- **Paddle** is the merchant of record, handling checkout, VAT/GST, invoices and cancellations.
+- **Edge functions** in `supabase/functions/` connect them:
+  - `create-checkout` opens a Paddle checkout tied to the user;
+  - `customer-portal` lets users manage or cancel Pro;
+  - `paddle-webhook` checks Paddle's signature and updates `subscriptions`.
+- **The app** keeps only the refresh token, in the Keychain. It re-checks the plan hourly and when it becomes active, and a known Pro result keeps working offline for 7 days. Feature checks run in the app, so they deter rather than enforce; a determined user could patch the binary.
+
+### Setting it up (one time)
+
+1. **Supabase:** create a project. Then:
+   - Authentication → Providers: turn on Apple and Google.
+   - URL Configuration: add `claudebridge://auth-callback` to the redirect URLs.
+   - Link and push the schema and functions:
+     ```bash
+     supabase link --project-ref <ref>
+     supabase db push
+     supabase functions deploy create-checkout customer-portal paddle-webhook
+     ```
+2. **Paddle** (start in the sandbox):
+   - Create the product "Claude Bridge Pro" with a monthly and/or yearly price.
+   - Checkout settings: set a default payment link (any page of yours).
+   - Developer tools: create an API key, and a notification destination pointing at `https://<ref>.supabase.co/functions/v1/paddle-webhook` for `subscription.*` events.
+3. **Secrets** for the functions:
+   ```bash
+   supabase secrets set PADDLE_ENV=sandbox PADDLE_API_KEY=… PADDLE_WEBHOOK_SECRET=… PADDLE_PRO_PRICE_ID=pri_…
+   ```
+4. **The app:** put the project URL and the anon (publishable) key in `Resources/Info.plist`. For a quick try without editing it, set `CLAUDE_BRIDGE_SUPABASE_URL` and `CLAUDE_BRIDGE_SUPABASE_ANON_KEY` in the environment.
+5. **Free Pro** for yourself or testers: insert a row into `subscriptions` with `status = 'active'` and `plan = 'lifetime'`.
+
+`deno test supabase/functions/_shared/paddle_test.ts` checks the webhook signature code.
+
+## Public download
+
+`scripts/release.sh` now also makes a DMG with the app and an Applications link, via `scripts/make-dmg.sh`. For a download that opens on any Mac without warnings:
+
+1. **Developer ID certificate:** in Xcode → Settings → Accounts → Manage Certificates → **+** → *Developer ID Application*. `build-app.sh` uses it automatically, with the hardened runtime and a timestamp. Without it, it signs with your Apple Development certificate, which only suits your own Macs.
+2. **Notarization credentials**, stored once:
+   ```bash
+   xcrun notarytool store-credentials claude-bridge --apple-id <you> --team-id <TEAMID>
+   ```
+   Then release with `NOTARY_PROFILE=claude-bridge scripts/release.sh 0.4.0 "…"`. The app and the DMG are notarized and stapled.
+3. **Hosting:** the repository is private, so put the DMG somewhere public, such as a website, a public Supabase Storage bucket or a public releases-only repository.
+4. **Updates for public users:** they don't have `gh` access to this repository, so public builds need a public update feed. Use Sparkle with an appcast next to the DMG, signed with the same Ed25519 key. Your own Macs can keep using the current `gh` updates.
+
 ## Development
 
 ```bash

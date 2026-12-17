@@ -18,6 +18,14 @@ struct MessagesView: View {
     private var target: SessionRecord? { sessions.first { $0.id == targetID } }
 
     var body: some View {
+        if model.account.allows(.messages) { content } else {
+            ProLock(model: model, feature: .messages,
+                    detail: "Write to any Claude Code session in any account, and get its replies here.")
+                .frame(width: 520, height: 300)
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Message a session").font(.title3.weight(.semibold))
             Picker("To", selection: $targetID) {

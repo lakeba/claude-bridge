@@ -13,6 +13,14 @@ struct NewProfileView: View {
     private var plan: ProfilePlan { ProfileManager.plan(request) }
 
     var body: some View {
+        if model.canAddProfile || created { form } else {
+            ProLock(model: model, feature: .unlimitedProfiles,
+                    detail: "The free plan has the Default profile plus one more.")
+                .frame(width: 520, height: 300)
+        }
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("New Claude profile").font(.title2.weight(.semibold))
             Text("A profile is a separate Claude account on this Mac, with its own sign-in, chats, settings and tools. It uses the same folders as claude-multiprofile, so both tools see it.")

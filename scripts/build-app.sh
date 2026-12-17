@@ -18,7 +18,21 @@ if [ -f Resources/AppIcon.icns ]; then
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist" 2>/dev/null || true
 fi
-codesign --force --sign - --timestamp=none "$APP"
+# Signing: SIGN_IDENTITY if set, else a Developer ID Application certificate, else Apple
+# Development (stable signature, so Keychain access survives updates), else ad hoc.
+# Certificates are picked by fingerprint: two with the same name would be ambiguous.
+pick() { security find-identity -v -p codesigning | grep -m1 "$1" | awk '{print $2}' || true; }
+IDENTITY="${SIGN_IDENTITY:-$(pick 'Developer ID Application')}"
+[ -n "$IDENTITY" ] || IDENTITY="$(pick 'Apple Development')"
+if [ -n "$IDENTITY" ]; then
+  NAME="$(security find-identity -v -p codesigning | grep -m1 "$IDENTITY" | sed -E 's/.*"(.*)"/\1/' || true)"
+  case "$NAME" in "Developer ID"*) TS=--timestamp ;; *) TS=--timestamp=none ;; esac
+  codesign --force --options runtime $TS --sign "$IDENTITY" "$APP"
+  echo "Signed with ${NAME:-$IDENTITY}"
+else
+  codesign --force --sign - --timestamp=none "$APP"
+  echo "Signed ad hoc (no signing certificate found)"
+fi
 # Keep the build copy out of Spotlight and the app launcher: only the installed one should show.
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true
 echo "Built $APP"

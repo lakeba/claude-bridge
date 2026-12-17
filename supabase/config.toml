@@ -1,0 +1,16 @@
+# Claude Bridge backend (Supabase). Link with: supabase link --project-ref <ref>
+project_id = "claude-bridge"
+
+[auth]
+site_url = "https://github.com/lakeba/claude-bridge"
+additional_redirect_urls = ["claudebridge://auth-callback"]
+
+[auth.external.apple]
+enabled = true
+
+[auth.external.google]
+enabled = true
+
+# Paddle calls the webhook without a Supabase token; it is checked with Paddle's signature instead.
+[functions.paddle-webhook]
+verify_jwt = false
