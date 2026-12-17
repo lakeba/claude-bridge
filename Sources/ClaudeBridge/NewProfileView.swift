@@ -25,6 +25,9 @@ struct NewProfileView: View {
                 Section("Apps") {
                     Toggle("Claude Desktop", isOn: $request.desktop)
                     Toggle("Claude Code", isOn: $request.code)
+                    Toggle("Own copy of Claude for this profile", isOn: $request.ownCopy)
+                        .disabled(!request.desktop)
+                        .help("A few MB (an APFS clone). Clicking the profile then brings its window forward instead of opening another, and Claude Bridge keeps the copy up to date.")
                 }
                 Section("Setup") {
                     Toggle("Copy my Claude Code setup", isOn: $request.seedCodeSetup)
@@ -59,7 +62,7 @@ struct NewProfileView: View {
                         Text("Sign in: open the profile, choose “Continue with email” and type the code from the email. Signing in with Google needs every other Claude window quit first.")
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    if model.cliPath != nil && request.desktop {
+                    if model.cliPath != nil && request.desktop && !request.ownCopy {
                         Button("Finish with claude-multiprofile doctor --fix") { model.runCLI(["doctor", "--fix"]) }
                             .controlSize(.small)
                             .help("Gives the profile its own copy of Claude, so its Dock icon focuses the open window and updates are managed by the launcher.")

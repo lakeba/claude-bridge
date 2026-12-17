@@ -7,14 +7,23 @@ public enum RouteOutcome: Equatable, Sendable {
     case reject(sender: SessionRecord, reason: String)
     /// Do not forward and do not answer (unknown sender, loops).
     case drop(reason: String)
+    /// A reply to a message the user wrote from the menu bar: show it in the app.
+    case toUser(sender: SessionRecord, text: String)
 }
 
 /// Decides where a message goes. Pure logic apart from the reply memory, so it is unit-tested.
 public final class Router {
     private struct Pair { var socket: String; var expires: Date }
     private var partners: [String: Pair] = [:]
+    /// Stands for the person using the app, as a conversation partner.
+    public static let userAddress = "user:"
 
     public init() {}
+
+    /// Remembers that the user wrote to `socket`, so its reply comes back to the app.
+    public func noteUserMessage(to socket: String, config: BridgeConfig, now: Date = Date()) {
+        partners[socket] = Pair(socket: Router.userAddress, expires: now.addingTimeInterval(config.replyMemoryHours * 3600))
+    }
 
     /// `sessions` holds every live session in every enabled account (the bridge excluded).
     public func route(_ msg: InboundMessage, sessions: [SessionRecord], config: BridgeConfig,
@@ -23,6 +32,13 @@ public final class Router {
         if src == bridgeSocket { return .drop(reason: "message from the bridge itself") }
         guard let sender = sessions.first(where: { $0.socketPath == src }) else {
             return .drop(reason: "sender is not a known session")
+        }
+        // A reply to the user needs no allow list: the user chose to write to this session.
+        if Router.parseAddress(msg.text) == nil, let pair = partners[src], pair.socket == Router.userAddress, pair.expires > now {
+            if msg.text.utf8.count > config.maxMessageBytes {
+                return .reject(sender: sender, reason: "the message is larger than \(config.maxMessageBytes) bytes.")
+            }
+            return .toUser(sender: sender, text: msg.text)
         }
         guard config.isAllowed(sender) else {
             return .reject(sender: sender, reason: "\"\(sender.name)\" is not on the bridge's allow list. Allow it in the Claude Bridge menu.")

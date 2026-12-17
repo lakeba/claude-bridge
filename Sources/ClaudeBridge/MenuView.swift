@@ -12,6 +12,22 @@ struct MenuView: View {
             if !model.snapshot.untrustedVersions.isEmpty, case .paused = model.snapshot.status {
                 untrustedBanner
             }
+            if case .available(let r) = model.updater.state {
+                HStack {
+                    Label("Claude Bridge \(r.version) is available.", systemImage: "arrow.down.circle.fill")
+                        .font(.caption)
+                    Spacer()
+                    Button("Install") { model.updater.install(r) }.controlSize(.small)
+                }
+                .padding(8)
+                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+            } else if case .downloading = model.updater.state {
+                Label("Installing the update…", systemImage: "arrow.down.circle").font(.caption)
+            }
+            ForEach(model.warnings, id: \.self) { w in
+                Label(w, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
             if let err = model.lastError {
                 Label(err, systemImage: "xmark.octagon.fill")
                     .font(.caption).foregroundStyle(.red).lineLimit(3)
@@ -20,6 +36,10 @@ struct MenuView: View {
             profilesSection
             Divider()
             bridgeSection
+            if !model.snapshot.inbox.isEmpty {
+                Divider()
+                inboxSection
+            }
             Divider()
             activitySection
             Divider()
@@ -129,6 +149,27 @@ struct MenuView: View {
         }
     }
 
+    // MARK: Inbox
+
+    private var inboxSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                SectionTitle("Replies to you")
+                if model.unreadReplies > 0 {
+                    Text("\(model.unreadReplies) new").font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(Color.accentColor, in: Capsule()).foregroundStyle(.white)
+                }
+                Spacer()
+                Button("Open") { openWindow(id: "messages"); activateApp() }
+                    .buttonStyle(.borderless).controlSize(.small)
+            }
+            ForEach(model.snapshot.inbox.prefix(2)) { m in
+                Text("\(m.from): \(m.text)").font(.caption).lineLimit(2)
+            }
+        }
+    }
+
     // MARK: Activity
 
     private var activitySection: some View {
@@ -157,6 +198,8 @@ struct MenuView: View {
     private func icon(_ k: BridgeEvent.Kind) -> String {
         switch k {
         case .forwarded: return "arrow.left.arrow.right"
+        case .sent: return "paperplane"
+        case .received: return "tray.and.arrow.down"
         case .rejected: return "arrow.uturn.backward"
         case .dropped: return "minus.circle"
         case .warning: return "exclamationmark.triangle"
@@ -167,7 +210,7 @@ struct MenuView: View {
 
     private func color(_ k: BridgeEvent.Kind) -> Color {
         switch k {
-        case .forwarded: return .green
+        case .forwarded, .sent, .received: return .green
         case .rejected, .warning: return .orange
         case .error: return .red
         default: return .secondary
@@ -178,6 +221,7 @@ struct MenuView: View {
 
     private var footer: some View {
         HStack {
+            Button("Message…") { openWindow(id: "messages"); activateApp() }
             Button("Settings…") { openSettings(); activateApp() }
             Button("Log") { NSWorkspace.shared.open(model.logFileURL) }
             Spacer()
@@ -205,16 +249,23 @@ struct ProfileRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: profile.isDefault ? "person.crop.circle" : "person.crop.circle.badge.checkmark")
-                .foregroundStyle(status.desktopRunning ? Color.accentColor : .secondary)
+            ProfileBadge(profile: profile)
+                .overlay(alignment: .bottomTrailing) {
+                    if status.desktopRunning {
+                        Circle().fill(.green).frame(width: 8, height: 8)
+                            .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+                    }
+                }
             VStack(alignment: .leading, spacing: 1) {
                 Text(profile.displayName).font(.callout)
                 Text(subtitle).font(.caption2).foregroundStyle(.secondary)
             }
             Spacer()
             if profile.desktop != nil {
-                Button(action: openDesktop) { Image(systemName: "macwindow") }
-                    .help("Open Claude Desktop (\(profile.displayName))")
+                Button(action: openDesktop) {
+                    Image(systemName: status.desktopRunning ? "macwindow.on.rectangle" : "macwindow")
+                }
+                .help(status.desktopRunning ? "Bring Claude \(profile.displayName) to the front" : "Open Claude Desktop (\(profile.displayName))")
             }
             if profile.code != nil {
                 Button(action: openTerminal) { Image(systemName: "terminal") }
@@ -226,7 +277,9 @@ struct ProfileRow: View {
 
     private var subtitle: String {
         var parts: [String] = []
-        if profile.desktop != nil { parts.append(status.desktopRunning ? "Desktop open" : "Desktop") }
+        if profile.desktop != nil {
+            parts.append(status.desktopRunning ? (status.desktopSignedIn ? "Desktop open" : "Desktop open, not signed in") : "Desktop")
+        }
         if profile.code != nil { parts.append(sessions == 1 ? "1 Code session" : "\(sessions) Code sessions") }
         return parts.joined(separator: " · ")
     }

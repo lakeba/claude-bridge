@@ -1,6 +1,8 @@
 import Foundation
 import SwiftUI
 import ServiceManagement
+import UserNotifications
+import AppKit
 import BridgeCore
 
 @MainActor
@@ -14,18 +16,26 @@ final class AppModel {
     var lastError: String?
     var lastNotes: [String] = []
     var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
+    var instances: [DesktopInstance] = []
+    let updater = Updater()
+    /// Replies already seen in the Messages window.
+    var readInboxCount = 0
 
     @ObservationIgnored private var service: BridgeService!
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastCopyCheck = Date.distantPast
+    @ObservationIgnored private var notifiedInboxCount = 0
 
     init(startBridge: Bool = true) {
         config = ConfigStore.load()
         refreshProfiles(save: false)
         service = BridgeService(config: config) { [weak self] snap in
-            Task { @MainActor in self?.snapshot = snap }
+            Task { @MainActor in self?.receive(snap) }
         }
         guard startBridge else { return }
         service.start()
+        updater.beforeInstall = { [weak self] in self?.shutdown() }
+        updater.start()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshProfiles() }
         }
@@ -36,6 +46,23 @@ final class AppModel {
     }
 
     func shutdown() { service.shutdown() }
+
+    private func receive(_ snap: BridgeSnapshot) {
+        snapshot = snap
+        // Versions the compatibility check trusted: keep them.
+        let newlyTrusted = snap.autoTrusted.filter { !config.trustedVersions.contains($0) }
+        if !newlyTrusted.isEmpty {
+            config.trustedVersions += newlyTrusted
+            try? ConfigStore.save(config)
+        }
+        if snap.inbox.count > notifiedInboxCount, let latest = snap.inbox.first {
+            notify(title: "Reply from \(latest.from)", body: latest.text)
+        }
+        notifiedInboxCount = snap.inbox.count
+    }
+
+    var unreadReplies: Int { max(0, snapshot.inbox.count - readInboxCount) }
+    func markInboxRead() { readInboxCount = snapshot.inbox.count }
 
     /// Fills the session list without starting the bridge (used by `--snapshot`).
     func previewScan() {
@@ -51,7 +78,29 @@ final class AppModel {
     func refreshProfiles(save: Bool = true) {
         profiles = ProfileManager.allProfiles()
         let ps = ProfileManager.runningCommands()
-        statuses = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, ProfileManager.status(of: $0, processList: ps)) })
+        instances = DesktopInstances.find(in: ps, profiles: profiles)
+        let shared = DesktopInstances.sharedAccounts(profiles)
+        var st: [String: ProfileStatus] = [:]
+        for p in profiles {
+            var s = ProfileManager.status(of: p, processList: ps)
+            let mine = instances.filter { $0.profileID == p.id }
+            s.desktopPIDs = mine.map(\.pid)
+            s.desktopRunning = !mine.isEmpty
+            s.openOnWrongAccount = instances.contains { $0.wrongAccountCopyOf == p.id }
+            s.sharesAccountWith = shared[p.id] ?? []
+            s.copy = ProfileManager.copyState(p)
+            st[p.id] = s
+        }
+        statuses = st
+        // Keep each profile's own copy of Claude current (not while it runs).
+        if Date().timeIntervalSince(lastCopyCheck) > 600 {
+            lastCopyCheck = Date()
+            let snapshotProfiles = profiles
+            Task.detached {
+                let refreshed = ProfileManager.refreshStaleCopies(snapshotProfiles)
+                if !refreshed.isEmpty { await MainActor.run { self.lastNotes = ["Updated Claude for: \(refreshed.joined(separator: ", "))."] } }
+            }
+        }
         let discovered = profiles.compactMap { p in p.sessionsDir.map { (sessionsDir: $0, label: p.isDefault ? "Default" : p.name) } }
         var c = config
         if c.merge(discovered: discovered) {
@@ -82,7 +131,42 @@ final class AppModel {
         refreshProfiles()
     }
 
-    func openDesktop(_ p: ClaudeProfile) { attempt { try ProfileManager.openDesktop(p) } }
+    /// Brings the profile's Claude window forward when it is open; opens it otherwise.
+    func openDesktop(_ p: ClaudeProfile) {
+        if let pid = statuses[p.id]?.desktopPIDs.first, let app = NSRunningApplication(processIdentifier: pid) {
+            app.activate()
+            return
+        }
+        attempt {
+            if !p.isDefault, !ProfileManager.launcherUsesCLIHelper(p) { try ProfileManager.ensureCopy(p) }
+            try ProfileManager.openDesktop(p)
+        }
+    }
+
+    func adoptCopy(_ p: ClaudeProfile) {
+        do { lastNotes = try ProfileManager.adoptCopy(p); lastError = nil } catch { lastError = "\(error)" }
+        refreshProfiles()
+    }
+
+    /// Problems worth showing in the menu.
+    var warnings: [String] {
+        var out: [String] = []
+        for p in profiles {
+            guard let s = statuses[p.id] else { continue }
+            if s.openOnWrongAccount {
+                out.append("\(p.displayName)'s copy of Claude is open without its profile, so it is on the Default account. Quit it and open the profile from here.")
+            }
+            if !s.sharesAccountWith.isEmpty, let other = profiles.first(where: { $0.id == s.sharesAccountWith[0] }),
+               p.id < other.id {
+                out.append("\(p.displayName) and \(other.displayName) are signed in to the same Claude account. Sign out of one and sign in again with nothing else open.")
+            }
+        }
+        return out
+    }
+
+    func profile(for instance: DesktopInstance) -> ClaudeProfile? {
+        profiles.first { $0.id == (instance.profileID ?? instance.wrongAccountCopyOf) }
+    }
     func openTerminal(_ p: ClaudeProfile) { attempt { try ProfileManager.openTerminal(p) } }
     func runCLI(_ args: [String]) { attempt { try ProfileManager.runCLIInTerminal(args) } }
 
@@ -113,6 +197,27 @@ final class AppModel {
     }
 
     func setEnabled(_ on: Bool) { config.enabled = on; persist() }
+
+    // MARK: - Messages
+
+    func send(to session: SessionRecord, text: String, done: @escaping @MainActor (String?) -> Void) {
+        requestNotificationPermission()
+        service.sendFromUser(to: session, text: text) { error in
+            Task { @MainActor in done(error) }
+        }
+    }
+
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private func notify(title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = String(body.prefix(300))
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
 
     func trustCurrentVersions() {
         for v in snapshot.untrustedVersions where !v.hasPrefix("peer protocol") && !config.trustedVersions.contains(v) {

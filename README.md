@@ -1,9 +1,12 @@
 # Claude Bridge
 
+<img src="docs/icon.png" width="96" align="right" alt="">
+
 A macOS menu bar app for people who use **several Claude accounts on one Mac**.
 
 - **Profiles.** Create, open and remove Claude profiles (Claude Desktop and Claude Code), each with its own sign-in, chats, settings and tools. It uses the same files and folders as [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile), so profiles made by either tool work in both.
 - **Bridge.** Lets Claude Code sessions in different accounts message each other with `SendMessage`. Without the bridge, `/list-agents` only shows sessions of the same account.
+- **Messages.** Write to any Claude Code session in any account from the menu bar; replies come back to the app, with a notification.
 
 <img src="docs/new-profile.png" width="420" alt="New profile window"> <img src="docs/settings-profiles.png" width="420" alt="Profiles settings">
 
@@ -17,7 +20,7 @@ Requires macOS 14 or later and Xcode (or the Swift toolchain).
 scripts/build-app.sh --install
 ```
 
-This builds `build/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applications` and opens it. The icon appears in the menu bar; there is no Dock icon. Turn on **Settings → General → Open Claude Bridge at login** to keep it running.
+This builds `build/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applications` and opens it. After that, the app updates itself (see [Updates](#updates)). The icon appears in the menu bar; there is no Dock icon. Turn on **Settings → General → Open Claude Bridge at login** to keep it running.
 
 ## Profiles
 
@@ -32,6 +35,14 @@ This builds `build/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applicat
 | Registry entry | `~/.config/claude-multiprofile/profiles.json` |
 
 The Desktop launcher passes `CLAUDE_CONFIG_DIR` to Claude Desktop, so the Claude Code sessions it starts (the Code tab) also use the profile's folder.
+
+**Own copy of Claude** (on by default). Each Desktop profile gets its own APFS clone of Claude.app, which costs a few MB, in `~/Library/Application Support/claude-multiprofile/apps/`. Its launcher opens that copy without `-n`, so clicking the profile again brings its window forward instead of opening another. The copy's own updater is blocked with Claude's `disableAutoUpdates` policy, written the same way as claude-multiprofile. Claude Bridge rebuilds the copy when `/Applications/Claude.app` is newer and the profile is closed. Existing profiles can get a copy from Settings → Profiles.
+
+**In the menu**, each profile has a coloured badge (its claude-multiprofile colour, or a fixed pick) and a green dot while its Desktop window is open. The window button brings that profile's window to the front.
+
+**Warnings** appear in the menu when:
+- a profile's copy of Claude is running without its profile, so on the Default account (a Dock pin, Spotlight, or a relaunch after an update);
+- two profiles are signed in to the same Claude account.
 
 Options:
 - **Copy my Claude Code setup**: settings, `CLAUDE.md`, skills, commands, agents, hooks, output styles, plugins and MCP servers from `~/.claude`. It never copies conversations, history, sessions or the sign-in.
@@ -72,14 +83,40 @@ The app writes a registry entry named "Claude Bridge" into every account it join
 
 It never reads the `.key` files or any token, and it removes its entries when it quits. If it crashed, it removes them the next time it starts.
 
+### Messages from you
+
+**Message…** in the menu opens a window where you pick any live session, in any account, and write to it. Allow lists don't apply, because you are the one writing. The session sees the message as coming from "Claude Bridge". When it replies to "Claude Bridge", the reply appears under **Replies** and as a notification.
+
 ### Safety
 
 - **Allow list per account.** It is empty until you tick sessions, so by default the bridge delivers nothing.
 - **Limits.** 10 messages a minute per session, 64 KB per message.
 - **Loop guard.** The bridge adds its own id to `hop-chain` and drops any message that already carries it.
-- **Version guard.** If a live session runs a Claude Code version not listed as tested, the bridge leaves every account until you choose **Trust these versions**.
+- **Version guard.** When a live session runs a Claude Code version not yet trusted, the app first runs a compatibility check, which sends nothing to the sessions. The version must keep the same `peerProtocol`, its registry entries must have every field the bridge uses, and its inbox sockets must answer. A version that passes is trusted on its own (this can be turned off). A version that fails makes the bridge leave every account until you choose **Trust these versions**.
 - **Log.** `~/Library/Logs/ClaudeBridge/bridge.log` records metadata only. Message text is logged only if you turn that on.
 - **Messages are not consent.** Claude Code never treats a cross-session message as the user's approval. Still, consider `crossSessionInbound: "hold"` in the settings of accounts whose sessions run in bypass or auto mode.
+
+## Updates
+
+The app checks this repository's GitHub Releases at launch and every 6 hours. Because the repository is private, it downloads through the GitHub CLI (`gh`), which must be installed and signed in (`gh auth login`).
+
+Before installing, it checks the zip's **Ed25519 signature** against the public key built into the app (`Sources/BridgeCore/ReleaseKey.swift`). It then replaces `~/Applications/Claude Bridge.app` and relaunches. The swap runs as its own launchd job, so it finishes after the app quits.
+
+By default a new version shows an **Install** button in the menu; Settings → General → Updates can install updates automatically instead.
+
+Why not Sparkle: Sparkle is the usual updater for Mac apps outside the App Store, but it needs a feed and downloads it can fetch without signing in. A private repository's release files need a GitHub token, and passing that token through GitHub's download redirects is unreliable. `gh` already handles that sign-in.
+
+### Releasing
+
+```bash
+scripts/release.sh 0.3.0 "What changed"
+```
+
+This runs the tests, sets the version, builds the app, zips it, and signs the zip with the release key. The private key is in the login Keychain as "Claude Bridge release key"; create it with `swift scripts/release-key.swift ensure`. It then commits, tags, pushes and creates the GitHub release with the zip and its `.sig`. Back up that Keychain item: without it, no new release can be signed for installed copies.
+
+The app is signed ad hoc. For a notarized build, which would let it open on another Mac without a Gatekeeper prompt, add a Developer ID identity to `build-app.sh` and run `xcrun notarytool` in `release.sh`.
+
+CI (`.github/workflows/ci.yml`) builds and tests every push to `main`. Note that macOS runners use GitHub Actions minutes faster than Linux ones on private repositories.
 
 ## Development
 
@@ -99,6 +136,8 @@ Layout:
 - `Sources/BridgeCore/`: bridge engine (registry, sockets, message format, router, service) and the profile manager (`Profiles/`).
 - `Sources/ClaudeBridge/`: the SwiftUI app (menu bar extra, Settings, New Profile window).
 - `scripts/build-app.sh`: bundles, signs and optionally installs the app.
+- `scripts/make-icon.swift`: draws `Resources/AppIcon.icns` and `docs/icon.png`.
+- `scripts/release.sh`, `scripts/release-key.swift`: releases and their signing key.
 
 Settings live in `~/Library/Application Support/ClaudeBridge/config.json`.
 

@@ -11,6 +11,8 @@ public struct SessionRecord: Hashable, Identifiable, Sendable {
     public var peerProtocol: Int?
     public var status: String?
     public var kind: String?
+    /// The registry entry has every field the bridge relies on.
+    public var hasRequiredFields = true
 
     public var id: String { "\(accountID)#\(pid)" }
 
@@ -28,6 +30,10 @@ public struct SessionRecord: Hashable, Identifiable, Sendable {
 }
 
 public enum Registry {
+    /// Fields of a registry entry the bridge reads or writes.
+    public static let requiredKeys = ["pid", "sessionId", "procStart", "version", "peerProtocol", "messagingSocketPath",
+                                      "name", "status", "kind", "pidDomain", "updatedAt"]
+
     public static func isAlive(_ pid: Int32) -> Bool {
         pid > 0 && (kill(pid, 0) == 0 || errno == EPERM)
     }
@@ -53,6 +59,7 @@ public enum Registry {
                 peerProtocol: (obj["peerProtocol"] as? NSNumber)?.intValue,
                 status: obj["status"] as? String,
                 kind: obj["kind"] as? String))
+            out[out.count - 1].hasRequiredFields = requiredKeys.allSatisfy { obj[$0] != nil }
         }
         return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }

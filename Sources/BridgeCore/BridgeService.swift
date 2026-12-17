@@ -29,14 +29,26 @@ public enum BridgeStatus: Equatable, Sendable {
 }
 
 public struct BridgeEvent: Identifiable, Sendable, Equatable {
-    public enum Kind: String, Sendable { case forwarded, rejected, dropped, info, warning, error }
+    public enum Kind: String, Sendable { case forwarded, rejected, dropped, sent, received, info, warning, error }
     public let id = UUID()
     public let date: Date
     public let kind: Kind
     public let text: String
 }
 
+/// A reply a session sent to the user (to a message written from the menu bar).
+public struct InboxMessage: Identifiable, Sendable, Equatable {
+    public let id = UUID()
+    public let date: Date
+    public let from: String
+    public let account: String
+    public let text: String
+}
+
 public struct BridgeSnapshot: Sendable, Equatable {
+    public var inbox: [InboxMessage] = []
+    /// Versions the compatibility check trusted on its own; the app saves them.
+    public var autoTrusted: [String] = []
     public var status: BridgeStatus = .starting
     public var sessions: [SessionRecord] = []
     public var events: [BridgeEvent] = []
@@ -115,6 +127,7 @@ public final class BridgeService: @unchecked Sendable {
         let sessions = liveSessions(accounts)
         snapshot.sessions = sessions
 
+        autoTrustCompatible(sessions)
         let untrusted = Set(sessions.compactMap { s -> String? in
             if let v = s.version, !config.trustedVersions.contains(v) { return v }
             if let p = s.peerProtocol, !config.supportedPeerProtocols.contains(p) { return "peer protocol \(p)" }
@@ -150,6 +163,47 @@ public final class BridgeService: @unchecked Sendable {
     /// Live sessions, without bridge entries (this one or another copy of the app).
     private func liveSessions(_ accounts: [AccountConfig]) -> [SessionRecord] {
         accounts.flatMap { Registry.scan($0, excludingPID: pid) }.filter { $0.name != config.bridgeName }
+    }
+
+    /// A new Claude Code version is trusted when every live session running it keeps the
+    /// same peer protocol, has every registry field the bridge uses, and its inbox answers.
+    private func autoTrustCompatible(_ sessions: [SessionRecord]) {
+        guard config.autoTrustCompatibleVersions else { return }
+        let byVersion = Dictionary(grouping: sessions.filter { $0.version != nil && !config.trustedVersions.contains($0.version!) },
+                                   by: { $0.version! })
+        for (version, group) in byVersion {
+            let ok = group.allSatisfy { s in
+                s.hasRequiredFields && config.supportedPeerProtocols.contains(s.peerProtocol ?? -1)
+                    && s.socketPath.map(UnixSocketClient.probe) == true
+            }
+            if ok {
+                config.trustedVersions.append(version)
+                snapshot.autoTrusted.append(version)
+                note(.info, "Claude Code \(version) passed the compatibility check and is now trusted.")
+            } else {
+                note(.warning, "Claude Code \(version) did not pass the compatibility check.")
+            }
+        }
+    }
+
+    /// Sends a message written by the user to any live session. Its reply comes back to the app.
+    public func sendFromUser(to destination: SessionRecord, text: String, completion: @escaping @Sendable (String?) -> Void) {
+        queue.async { [self] in
+            guard let bridgeSocket = listener?.path else { completion("The bridge is not running."); return }
+            guard let sock = destination.socketPath else { completion("That session has no inbox."); return }
+            let body = "[from the user, via Claude Bridge] \(text)\n\n(To answer, send your reply to \"\(config.bridgeName)\".)"
+            do {
+                try UnixSocketClient.send([PeerMessage.envelope(fromSocket: bridgeSocket, fromName: config.bridgeName,
+                                                                text: body, hopChain: PeerMessage.hopID)], to: sock)
+                router.noteUserMessage(to: sock, config: config)
+                note(.sent, "You → \(destination.name) (\(config.account(destination.accountID)?.label ?? "?")), \(text.utf8.count) bytes",
+                     text: config.logMessageText ? text : nil)
+                publish()
+                completion(nil)
+            } catch {
+                completion("Could not reach \"\(destination.name)\": \(error)")
+            }
+        }
     }
 
     private func ensureListening() throws {
@@ -223,6 +277,11 @@ public final class BridgeService: @unchecked Sendable {
             reject(sender, reason, hop: hop, bridgeSocket: bridgeSocket)
         case .drop(let reason):
             drop(reason)
+        case .toUser(let sender, let text):
+            let account = config.account(sender.accountID)?.label ?? "?"
+            snapshot.inbox.insert(InboxMessage(date: Date(), from: sender.name, account: account, text: text), at: 0)
+            if snapshot.inbox.count > 100 { snapshot.inbox.removeLast() }
+            note(.received, "\(sender.name) (\(account)) → you, \(text.utf8.count) bytes", text: config.logMessageText ? text : nil)
         }
         publish()
     }

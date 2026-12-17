@@ -18,6 +18,11 @@ struct ClaudeBridgeApp: App {
             SettingsView(model: delegate.model)
         }
 
+        Window("Messages", id: "messages") {
+            MessagesView(model: delegate.model)
+        }
+        .windowResizability(.contentSize)
+
         Window("New Profile", id: "new-profile") {
             NewProfileView(model: delegate.model)
         }

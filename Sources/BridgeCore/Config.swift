@@ -36,6 +36,9 @@ public struct BridgeConfig: Codable, Equatable, Sendable {
     public var trustedVersions: [String] = ["2.1.347"]
     /// Unregister and stop forwarding when a live session runs an untrusted version.
     public var pauseOnUnknownVersion: Bool = true
+    /// Trust a new Claude Code version by itself when its sessions pass the compatibility check
+    /// (same peer protocol, every registry field present, inbox socket answering).
+    public var autoTrustCompatibleVersions: Bool = true
     public var maxMessagesPerMinute: Int = 10
     public var maxMessageBytes: Int = 64_000
     /// How long a conversation pair is remembered, so replies need no `@Name:`.
@@ -78,6 +81,7 @@ public struct BridgeConfig: Codable, Equatable, Sendable {
         supportedPeerProtocols = try c.decodeIfPresent([Int].self, forKey: .supportedPeerProtocols) ?? d.supportedPeerProtocols
         trustedVersions = try c.decodeIfPresent([String].self, forKey: .trustedVersions) ?? d.trustedVersions
         pauseOnUnknownVersion = try c.decodeIfPresent(Bool.self, forKey: .pauseOnUnknownVersion) ?? d.pauseOnUnknownVersion
+        autoTrustCompatibleVersions = try c.decodeIfPresent(Bool.self, forKey: .autoTrustCompatibleVersions) ?? d.autoTrustCompatibleVersions
         maxMessagesPerMinute = try c.decodeIfPresent(Int.self, forKey: .maxMessagesPerMinute) ?? d.maxMessagesPerMinute
         maxMessageBytes = try c.decodeIfPresent(Int.self, forKey: .maxMessageBytes) ?? d.maxMessageBytes
         replyMemoryHours = try c.decodeIfPresent(Double.self, forKey: .replyMemoryHours) ?? d.replyMemoryHours

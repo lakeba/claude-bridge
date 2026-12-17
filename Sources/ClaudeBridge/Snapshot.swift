@@ -21,6 +21,7 @@ enum Snapshot {
             ("settings-bridge", AnyView(BridgeTab(model: model).frame(width: 620, height: 440))),
             ("settings-about", AnyView(AboutTab(model: model).frame(width: 620, height: 440))),
             ("new-profile", AnyView(NewProfileView(model: model))),
+            ("messages", AnyView(MessagesView(model: model))),
         ]
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         for (name, view) in views {

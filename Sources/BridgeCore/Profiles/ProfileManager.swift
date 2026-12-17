@@ -11,11 +11,13 @@ public struct NewProfileRequest: Sendable {
     public var copyDesktopConnectors: Bool
     /// Give the profile its own GitHub CLI login (`GH_CONFIG_DIR`).
     public var isolateGitHub: Bool
+    /// Give the Desktop profile its own copy of Claude.app (focus instead of a new window on click).
+    public var ownCopy: Bool
 
     public init(name: String, desktop: Bool = true, code: Bool = true, seedCodeSetup: Bool = true,
-                copyDesktopConnectors: Bool = false, isolateGitHub: Bool = false) {
+                copyDesktopConnectors: Bool = false, isolateGitHub: Bool = false, ownCopy: Bool = true) {
         self.name = name; self.desktop = desktop; self.code = code; self.seedCodeSetup = seedCodeSetup
-        self.copyDesktopConnectors = copyDesktopConnectors; self.isolateGitHub = isolateGitHub
+        self.copyDesktopConnectors = copyDesktopConnectors; self.isolateGitHub = isolateGitHub; self.ownCopy = ownCopy
     }
 }
 
@@ -34,6 +36,12 @@ public struct ProfileStatus: Sendable, Equatable {
     public var desktopSignedIn = false
     public var launcherExists = false
     public var configDirExists = false
+    public var desktopPIDs: [Int32] = []
+    /// The profile's own copy is running without its profile, so on the default account.
+    public var openOnWrongAccount = false
+    /// Other profiles signed in to the same Claude account.
+    public var sharesAccountWith: [String] = []
+    public var copy: ProfileManager.CopyState = .missing
     public init() {}
 }
 
@@ -87,7 +95,7 @@ public enum ProfileManager {
     }
 
     public static func runningCommands() -> String {
-        run("/bin/ps", ["-axww", "-o", "command="]).output
+        run("/bin/ps", ["-axww", "-o", "pid=,command="]).output
     }
 
     static func dataDirInUse(_ dataDir: String, processList: String) -> Bool {
@@ -184,10 +192,23 @@ public enum ProfileManager {
                 let n = seedDesktopConnectors(into: dataDir)
                 if n > 0 { notes.append("\(n) Desktop MCP connector(s) copied from the default profile.") }
             }
-            try compileLauncher(name: name, dataDir: dataDir, appPath: launcher, claudeAppPath: claudeApp,
-                                codeConfigDir: profile.code?.configDir, ghConfigDir: profile.code?.ghConfigDir)
-            notes.append("Launcher created: \(tildify(launcher)). Drag it to the Dock if you like.")
             profile.desktop = .init(dataDir: dataDir, appPath: launcher, claudeAppPath: claudeApp, color: nil)
+            var target = claudeApp
+            if req.ownCopy {
+                do {
+                    try ensureCopy(profile, force: true)
+                    target = clonePath(for: name)
+                    if blockUpdates(dataDir: dataDir) == .created {
+                        notes.append("Own copy of Claude created; Claude Bridge refreshes it when Claude updates.")
+                    }
+                } catch {
+                    notes.append("Could not make the profile's own copy of Claude (\(error)); it uses the shared Claude.app.")
+                }
+            }
+            try compileLauncher(name: name, dataDir: dataDir, appPath: launcher, claudeAppPath: target,
+                                codeConfigDir: profile.code?.configDir, ghConfigDir: profile.code?.ghConfigDir,
+                                dedicatedCopy: target != claudeApp)
+            notes.append("Launcher created: \(tildify(launcher)). Drag it to the Dock if you like.")
         }
 
         try ProfileRegistry.add(profile)
@@ -220,8 +241,8 @@ public enum ProfileManager {
                 notes.append("Launcher moved to the Trash.")
             }
             // The CLI keeps a per-profile copy of Claude.app here; it holds no user data.
-            let clone = "\(home)/Library/Application Support/claude-multiprofile/apps/Claude \(ProfileNaming.titleCase(p.name)).app"
-            if fm.fileExists(atPath: clone) { try? fm.trashItem(at: URL(fileURLWithPath: clone), resultingItemURL: nil) }
+            let clone = clonePath(for: p.name)
+            if fm.fileExists(atPath: clone) { try? fm.removeItem(atPath: clone) }
             if options.trashDesktopData, fm.fileExists(atPath: d.dataDir) {
                 try fm.trashItem(at: URL(fileURLWithPath: d.dataDir), resultingItemURL: nil)
                 notes.append("Desktop data folder moved to the Trash.")
@@ -250,8 +271,11 @@ public enum ProfileManager {
     }
 
     /// The same one-line AppleScript claude-multiprofile compiles for a launcher on the shared Claude.app.
-    public static func launcherScript(dataDir: String, claudeAppPath: String, codeConfigDir: String?, ghConfigDir: String?) -> String {
-        var line = "open -n -a \(shellQuote(claudeAppPath)) "
+    /// With a dedicated copy, `-n` is dropped: nothing else runs from that path, so `open -a`
+    /// focuses the profile's window when it is open instead of starting another one.
+    public static func launcherScript(dataDir: String, claudeAppPath: String, codeConfigDir: String?, ghConfigDir: String?,
+                                      dedicatedCopy: Bool = false) -> String {
+        var line = "open \(dedicatedCopy ? "" : "-n ")-a \(shellQuote(claudeAppPath)) "
         if let c = codeConfigDir { line += "--env \(shellQuote("CLAUDE_CONFIG_DIR=\(c)")) " }
         if let g = ghConfigDir { line += "--env \(shellQuote("GH_CONFIG_DIR=\(g)")) " }
         line += "--args --user-data-dir=\(shellQuote(dataDir)) > /dev/null 2>&1 &"
@@ -265,16 +289,24 @@ public enum ProfileManager {
     }
 
     static func compileLauncher(name: String, dataDir: String, appPath: String, claudeAppPath: String,
-                                codeConfigDir: String?, ghConfigDir: String?) throws {
+                                codeConfigDir: String?, ghConfigDir: String?, dedicatedCopy: Bool = false) throws {
         let tmp = fm.temporaryDirectory.appendingPathComponent("cb-\(UUID().uuidString)")
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: tmp) }
         let scriptURL = tmp.appendingPathComponent("launcher.applescript")
         try launcherScript(dataDir: dataDir, claudeAppPath: claudeAppPath, codeConfigDir: codeConfigDir,
-                           ghConfigDir: ghConfigDir).write(to: scriptURL, atomically: true, encoding: .utf8)
+                           ghConfigDir: ghConfigDir, dedicatedCopy: dedicatedCopy).write(to: scriptURL, atomically: true, encoding: .utf8)
         let staged = tmp.appendingPathComponent((appPath as NSString).lastPathComponent).path
         let r = run("/usr/bin/osacompile", ["-o", staged, scriptURL.path])
         guard r.status == 0 else { throw ProfileError.failed("osacompile failed: \(r.output)") }
+        // An existing launcher only gets its script swapped, so the bundle (and a Dock pin) stays.
+        let scriptRel = "Contents/Resources/Scripts/main.scpt"
+        if fm.fileExists(atPath: "\(appPath)/\(scriptRel)") {
+            try fm.removeItem(atPath: "\(appPath)/\(scriptRel)")
+            try fm.copyItem(atPath: "\(staged)/\(scriptRel)", toPath: "\(appPath)/\(scriptRel)")
+            _ = run("/usr/bin/touch", [appPath])
+            return
+        }
         try fm.createDirectory(atPath: (appPath as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         if fm.fileExists(atPath: appPath) { try fm.removeItem(atPath: appPath) }
         try fm.moveItem(atPath: staged, toPath: appPath)

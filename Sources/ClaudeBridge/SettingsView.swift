@@ -26,12 +26,29 @@ struct GeneralTab: View {
                 Toggle("Open Claude Bridge at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 Toggle("Bridge on", isOn: Binding(get: { model.config.enabled }, set: { model.setEnabled($0) }))
             }
+            Section("Updates") {
+                Toggle("Check for updates automatically", isOn: Binding(get: { model.updater.autoCheck }, set: { model.updater.autoCheck = $0 }))
+                Toggle("Install updates automatically", isOn: Binding(get: { model.updater.autoInstall }, set: { model.updater.autoInstall = $0 }))
+                    .disabled(!model.updater.autoCheck)
+                HStack {
+                    Text(updateText).foregroundStyle(.secondary).font(.callout)
+                    Spacer()
+                    if case .available(let r) = model.updater.state {
+                        Button("Install \(r.version)") { model.updater.install(r) }
+                    }
+                    Button("Check Now") { model.updater.check(userInitiated: true) }
+                }
+                Text("Updates come from the private GitHub repository through the GitHub CLI (gh), and are installed only when their signature matches the key built into this app.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Safety") {
                 Stepper("At most \(model.config.maxMessagesPerMinute) messages a minute per session",
                         value: binding(\.maxMessagesPerMinute), in: 1...120)
                 Stepper("Remember who talks to whom for \(Int(model.config.replyMemoryHours)) hours",
                         value: binding(\.replyMemoryHours), in: 1...168, step: 1)
                 Toggle("Pause when an untested Claude Code version appears", isOn: binding(\.pauseOnUnknownVersion))
+                Toggle("Trust a new version by itself when it passes the compatibility check", isOn: binding(\.autoTrustCompatibleVersions))
+                    .help("Same peer protocol, every registry field present, and its sessions' inboxes answering. Nothing is sent to the sessions.")
                 Toggle("Write message text to the log", isOn: binding(\.logMessageText))
                 if model.config.logMessageText {
                     Text("The log then holds everything your sessions send each other.")
@@ -43,6 +60,18 @@ struct GeneralTab: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var updateText: String {
+        let v = "Version \(model.updater.currentVersion)"
+        switch model.updater.state {
+        case .idle: return v
+        case .checking: return "\(v) · checking…"
+        case .upToDate: return "\(v) · up to date"
+        case .available(let r): return "\(v) · \(r.version) available"
+        case .downloading: return "\(v) · installing…"
+        case .failed(let e): return "\(v) · \(e)"
+        }
     }
 
     private func binding<T>(_ kp: WritableKeyPath<BridgeConfig, T>) -> Binding<T> {
@@ -66,9 +95,12 @@ struct ProfilesTab: View {
         HSplitView {
             VStack(spacing: 0) {
                 List(model.profiles, selection: $selection) { p in
-                    VStack(alignment: .leading) {
-                        Text(p.displayName)
-                        Text(p.isDefault ? "Stock install" : p.type).font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ProfileBadge(profile: p, size: 20)
+                        VStack(alignment: .leading) {
+                            Text(p.displayName)
+                            Text(p.isDefault ? "Stock install" : p.type).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     .tag(p.id)
                 }
@@ -118,17 +150,40 @@ private struct ProfileDetail: View {
     var body: some View {
         let st = model.statuses[profile.id] ?? ProfileStatus()
         Form {
+            if st.openOnWrongAccount || !st.sharesAccountWith.isEmpty {
+                Section {
+                    if st.openOnWrongAccount {
+                        Label("This profile's copy of Claude is open without its profile, so it is on the Default account. Quit it, then open the profile from Claude Bridge or its launcher.", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    if !st.sharesAccountWith.isEmpty {
+                        Label("Signed in to the same Claude account as \(st.sharesAccountWith.joined(separator: ", ")). Quit every Claude window, open only this profile, sign out and sign in again.", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
             Section(profile.displayName) {
                 if let d = profile.desktop {
                     LabeledContent("Desktop") {
                         HStack {
                             Text(st.desktopRunning ? "Open" : "Closed").foregroundStyle(.secondary)
                             Text(st.desktopSignedIn ? "· signed in" : "· not signed in").foregroundStyle(.secondary)
-                            Button("Open") { model.openDesktop(profile) }
+                            Button(st.desktopRunning ? "Bring to front" : "Open") { model.openDesktop(profile) }
                         }
                     }
                     FolderRow(label: "Data folder", path: d.dataDir)
-                    if !profile.isDefault { FolderRow(label: "Launcher", path: d.appPath) }
+                    if !profile.isDefault {
+                        FolderRow(label: "Launcher", path: d.appPath)
+                        LabeledContent("Own copy of Claude") {
+                            HStack {
+                                Text(copyText(st.copy)).foregroundStyle(.secondary)
+                                if st.copy == .missing {
+                                    Button("Create") { model.adoptCopy(profile) }
+                                        .help("Makes an APFS clone of Claude.app for this profile and points its launcher at it, so clicking it focuses the open window.")
+                                }
+                            }
+                        }
+                    }
                 }
                 if let c = profile.code {
                     LabeledContent("Code") {
@@ -159,6 +214,16 @@ private struct ProfileDetail: View {
             ForEach(model.lastNotes, id: \.self) { Text("• \($0)").font(.caption) }
         }
         .formStyle(.grouped)
+    }
+}
+
+private func copyText(_ s: ProfileManager.CopyState) -> String {
+    switch s {
+    case .missing: return "None (uses the shared Claude.app)"
+    case .current: return "Up to date"
+    case .behind: return "Will update when closed"
+    case .ahead: return "Newer than Claude.app"
+    case .unknown: return "Version unknown"
     }
 }
 

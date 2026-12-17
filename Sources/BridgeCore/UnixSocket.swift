@@ -34,6 +34,17 @@ private func noSigPipe(_ fd: Int32) {
 
 /// Sends newline-terminated lines to a peer's inbox socket and closes the connection.
 public enum UnixSocketClient {
+    /// Connects and closes at once, the way Claude Code checks that a peer is alive. Sends nothing.
+    public static func probe(_ path: String) -> Bool {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0, var addr = try? makeAddress(path) else { return false }
+        defer { close(fd) }
+        let rc = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        return rc == 0
+    }
+
     public static func send(_ lines: [Data], to path: String, timeout: Int = 5) throws {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw SocketError("socket") }
