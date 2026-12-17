@@ -121,8 +121,8 @@ struct MenuView: View {
                            hasDesktop: model.claudeAppInstalled, hasCode: model.claudeCLIInstalled,
                            sessions: model.config.account(p.sessionsDir ?? "").map { model.sessions(in: $0).count } ?? 0,
                            todayCost: model.cost(of: p, in: .today),
-                           openDesktop: { model.openDesktop(p) },
-                           openTerminal: { model.openTerminal(p) })
+                           openDesktop: { MenuPanel.close(); model.openDesktop(p) },
+                           openTerminal: { MenuPanel.close(); model.openTerminal(p) })
                     .padding(.horizontal, 10)
             }
             MenuItem("New Profile…") { openWindow(id: "new-profile"); activateApp() }
@@ -268,7 +268,7 @@ struct MenuView: View {
             Text(s.title).lineLimit(1).truncationMode(.middle).foregroundStyle(s.state == "inactive" ? .secondary : .primary)
             if s.state == "busy" { Text("working").font(.caption).foregroundStyle(.secondary) }
             Spacer()
-            Button("Bring Here…") { model.openBring(s, from: m) }.controlSize(.small)
+            Button("Bring Here…") { MenuPanel.close(); model.openBring(s, from: m) }.controlSize(.small)
         }
         .padding(.leading, 14)
     }
@@ -305,7 +305,7 @@ struct MenuView: View {
         let idle = model.idleSidebarSessions(in: a)
         let shown = showAllIdle.contains(a.id) ? idle : Array(idle.prefix(6))
         ForEach(shown) { s in
-            Button { model.openInClaude(s, account: a) } label: {
+            Button { MenuPanel.close(); model.openInClaude(s, account: a) } label: {
                 HStack(spacing: 6) {
                     Circle().stroke(Color.secondary, lineWidth: 1).frame(width: 6, height: 6)
                     Text(s.title).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
@@ -348,7 +348,7 @@ struct MenuView: View {
             if let p = model.profiles.first(where: { $0.sessionsDir == s.accountID }), s.sessionId != nil {
                 Button("Move to Another Account…") {
                     model.moveRequest = MoveRequest(from: p.id, session: s.sessionId)
-                    openWindow(id: "move-session"); activateApp()
+                    MenuPanel.close(); openWindow(id: "move-session"); activateApp()
                 }
             }
         }
@@ -366,7 +366,7 @@ struct MenuView: View {
                         .background(Color.accentColor, in: Capsule()).foregroundStyle(.white)
                 }
                 Spacer()
-                Button("Open") { openWindow(id: "messages"); activateApp() }
+                Button("Open") { MenuPanel.close(); openWindow(id: "messages"); activateApp() }
                     .buttonStyle(.borderless).controlSize(.small)
             }
             ForEach(model.snapshot.inbox.prefix(2)) { m in
@@ -545,6 +545,7 @@ private struct MenuWindowSizer: NSViewRepresentable {
         let height = height
         DispatchQueue.main.async {
             guard height > 0, let window = view.window else { return }
+            MenuPanel.window = window
             let current = window.contentRect(forFrameRect: window.frame)
             guard abs(current.height - height) > 0.5 else { return }
             var content = current
@@ -556,6 +557,13 @@ private struct MenuWindowSizer: NSViewRepresentable {
 }
 
 /// A full-width menu row that highlights on hover, like the items of a native menu.
+/// The menu bar window, so anything that opens another window can close the menu first.
+@MainActor
+enum MenuPanel {
+    static weak var window: NSWindow?
+    static func close() { window?.close() }
+}
+
 struct MenuItem: View {
     let title: String
     var shortcut: String?
@@ -569,7 +577,7 @@ struct MenuItem: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button { MenuPanel.close(); action() } label: {
             HStack {
                 Text(title)
                 Spacer()
