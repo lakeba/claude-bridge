@@ -7,13 +7,23 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="build.noindex/Claude Bridge.app"
 
-swift build -c release --product ClaudeBridge
-BIN="$(swift build -c release --product ClaudeBridge --show-bin-path)/ClaudeBridge"
+# Universal binary (Apple silicon and Intel).
+ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release --product ClaudeBridge "${ARCHS[@]}"
+BIN="$(swift build -c release --product ClaudeBridge "${ARCHS[@]}" --show-bin-path)/ClaudeBridge"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/ClaudeBridge"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# Sparkle (public updates): the framework goes into Contents/Frameworks, signed below.
+FW="$(find .build -type d -name Sparkle.framework -path '*elease*' -not -path '*/checkouts/*' | head -1)"
+[ -n "$FW" ] || FW="$(find .build -type d -name Sparkle.framework -not -path '*/checkouts/*' | head -1)"
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$FW" "$APP/Contents/Frameworks/Sparkle.framework"
+if [ -n "${PUBLIC_FEED_URL:-}" ]; then
+  /usr/libexec/PlistBuddy -c "Set :SUFeedURL $PUBLIC_FEED_URL" "$APP/Contents/Info.plist"
+fi
 if [ -f Resources/AppIcon.icns ]; then
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist" 2>/dev/null || true
@@ -27,10 +37,16 @@ IDENTITY="${SIGN_IDENTITY:-$(pick 'Developer ID Application')}"
 if [ -n "$IDENTITY" ]; then
   NAME="$(security find-identity -v -p codesigning | grep -m1 "$IDENTITY" | sed -E 's/.*"(.*)"/\1/' || true)"
   case "$NAME" in "Developer ID"*) TS=--timestamp ;; *) TS=--timestamp=none ;; esac
+  # Inside out: Sparkle's helpers, the framework, then the app.
+  S="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+  codesign --force --options runtime $TS --sign "$IDENTITY" "$S/XPCServices/Installer.xpc"
+  codesign --force --options runtime $TS --sign "$IDENTITY" --preserve-metadata=entitlements "$S/XPCServices/Downloader.xpc"
+  codesign --force --options runtime $TS --sign "$IDENTITY" "$S/Autoupdate" "$S/Updater.app"
+  codesign --force --options runtime $TS --sign "$IDENTITY" "$APP/Contents/Frameworks/Sparkle.framework"
   codesign --force --options runtime $TS --sign "$IDENTITY" "$APP"
   echo "Signed with ${NAME:-$IDENTITY}"
 else
-  codesign --force --sign - --timestamp=none "$APP"
+  codesign --force --deep --sign - --timestamp=none "$APP"
   echo "Signed ad hoc (no signing certificate found)"
 fi
 # Keep the build copy out of Spotlight and the app launcher: only the installed one should show.

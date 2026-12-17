@@ -39,7 +39,9 @@ struct GeneralTab: View {
                     }
                     Button("Check Now") { model.updater.check(userInitiated: true) }
                 }
-                Text("Updates come from the private GitHub repository through the GitHub CLI (gh), and are installed only when their signature matches the key built into this app.")
+                Text(model.updater.usesSparkle
+                     ? "Updates come from the Claude Bridge website and are installed only when their signature matches the key built into this app."
+                     : "Updates come from the private GitHub repository through the GitHub CLI (gh), and are installed only when their signature matches the key built into this app.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Safety") {

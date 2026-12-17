@@ -174,8 +174,12 @@ How it fits together:
    xcrun notarytool store-credentials claude-bridge --apple-id <you> --team-id <TEAMID>
    ```
    Then release with `NOTARY_PROFILE=claude-bridge scripts/release.sh 0.4.0 "…"`. The app and the DMG are notarized and stapled.
-3. **Hosting:** the repository is private, so put the DMG somewhere public, such as a website, a public Supabase Storage bucket or a public releases-only repository.
-4. **Updates for public users:** they don't have `gh` access to this repository, so public builds need a public update feed. Use Sparkle with an appcast next to the DMG, signed with the same Ed25519 key. Your own Macs can keep using the current `gh` updates.
+3. **Website:** set `PUBLIC_BASE_URL` in `scripts/release.env`, e.g. `https://claudebridge.app/download`. Each release then:
+   - builds the feed address (`$PUBLIC_BASE_URL/appcast.xml`) into the app;
+   - writes `build.noindex/site/` for you to upload to that address. It holds the DMG, a fixed-name `Claude-Bridge.dmg` for your "Download" link, the signed update zip, `appcast.xml` and a basic `index.html` download page.
+4. **Updates for public users** run through **Sparkle 2**, bundled and signed with the app. It checks the appcast every 6 hours, verifies each update's Ed25519 signature against `SUPublicEDKey` (the same release key as before), and installs it with its usual dialog. Builds without a feed address keep updating from the private GitHub repository through `gh`.
+
+Builds are universal (Apple silicon and Intel) and need macOS 14 or later.
 
 ## Development
 

@@ -7,6 +7,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# shellcheck disable=SC1091
+source scripts/release.env
+export NOTARY_PROFILE
+if [ -n "$NOTARY_PROFILE" ] && ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+  echo "Notary profile '$NOTARY_PROFILE' not found: releasing without notarization."
+  NOTARY_PROFILE=""
+fi
+[ -n "$PUBLIC_BASE_URL" ] && export PUBLIC_FEED_URL="$PUBLIC_BASE_URL/appcast.xml"
+
 VERSION="${1:?usage: scripts/release.sh <version> [notes]}"
 NOTES="${2:-Claude Bridge $VERSION}"
 TAG="v$VERSION"
@@ -34,6 +43,43 @@ ZIP="build.noindex/Claude-Bridge-$VERSION.zip"
 rm -f "$ZIP" "$ZIP.sig"
 ditto -c -k --keepParent "build.noindex/Claude Bridge.app" "$ZIP"
 swift scripts/release-key.swift sign "$ZIP" > "$ZIP.sig"
+
+# Website folder: everything to upload to $PUBLIC_BASE_URL.
+if [ -n "$PUBLIC_BASE_URL" ]; then
+  SITE=build.noindex/site
+  rm -rf "$SITE" && mkdir -p "$SITE"
+  cp "$DMG" "$SITE/" && cp "$DMG" "$SITE/Claude-Bridge.dmg"
+  cp "$ZIP" "$SITE/"
+  BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)"
+  cat > "$SITE/appcast.xml" <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Claude Bridge</title>
+    <item>
+      <title>Claude Bridge $VERSION</title>
+      <pubDate>$(LC_ALL=C date -R)</pubDate>
+      <sparkle:version>$BUILD</sparkle:version>
+      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>$NOTES</p>]]></description>
+      <enclosure url="$PUBLIC_BASE_URL/$(basename "$ZIP")" length="$(stat -f%z "$ZIP")" type="application/octet-stream"
+                 sparkle:edSignature="$(cat "$ZIP.sig")"/>
+    </item>
+  </channel>
+</rss>
+XML
+  cat > "$SITE/index.html" <<HTML
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Bridge</title><style>body{font:16px -apple-system,system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:0 24px;color:#222}
+a.b{display:inline-block;background:#c8643c;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600}
+small{color:#777}</style></head><body><h1>Claude Bridge</h1>
+<p>Run several Claude accounts side by side on your Mac, and let their Claude Code sessions talk to each other.</p>
+<p><a class="b" href="Claude-Bridge.dmg">Download for macOS</a></p>
+<p><small>Version $VERSION · macOS 14 or later · Apple silicon and Intel</small></p></body></html>
+HTML
+  echo "Website files in $SITE: upload them to $PUBLIC_BASE_URL"
+fi
 
 git add Resources/Info.plist
 git commit -m "Release $VERSION"

@@ -43,5 +43,11 @@
 	<string></string>
 	<key>SupabaseURL</key>
 	<string></string>
+	<key>SUFeedURL</key>
+	<string></string>
+	<key>SUPublicEDKey</key>
+	<string>PFsVDPCHddyJFRu3u6dHn/Je770lcClhjognO9SGXX4=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>21600</integer>
 </dict>
 </plist>

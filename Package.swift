@@ -8,6 +8,9 @@ let package = Package(
         .executable(name: "ClaudeBridge", targets: ["ClaudeBridge"]),
         .library(name: "BridgeCore", targets: ["BridgeCore"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0"),
+    ],
     targets: [
         .target(
             name: "BridgeCore",
@@ -15,8 +18,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "ClaudeBridge",
-            dependencies: ["BridgeCore"],
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            dependencies: ["BridgeCore", .product(name: "Sparkle", package: "Sparkle")],
+            swiftSettings: [.swiftLanguageMode(.v5)],
+            // Sparkle.framework is copied into Contents/Frameworks by scripts/build-app.sh.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .testTarget(
             name: "BridgeCoreTests",

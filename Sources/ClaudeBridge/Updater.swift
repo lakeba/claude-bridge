@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Sparkle
 import BridgeCore
 
 @MainActor
@@ -11,8 +12,26 @@ final class Updater {
 
     var state: State = .idle
     var lastCheck: Date?
-    var autoCheck: Bool { didSet { UserDefaults.standard.set(autoCheck, forKey: "autoCheckUpdates") } }
-    var autoInstall: Bool { didSet { UserDefaults.standard.set(autoInstall, forKey: "autoInstallUpdates") } }
+    var autoCheck: Bool {
+        didSet {
+            UserDefaults.standard.set(autoCheck, forKey: "autoCheckUpdates")
+            sparkle?.updater.automaticallyChecksForUpdates = autoCheck
+        }
+    }
+    var autoInstall: Bool {
+        didSet {
+            UserDefaults.standard.set(autoInstall, forKey: "autoInstallUpdates")
+            sparkle?.updater.automaticallyDownloadsUpdates = autoInstall
+        }
+    }
+
+    /// Public builds update with Sparkle from the website feed (Info.plist SUFeedURL). Without a
+    /// feed, updates come from the private GitHub repository through `gh`.
+    @ObservationIgnored private(set) var sparkle: SPUStandardUpdaterController?
+    var usesSparkle: Bool { sparkle != nil }
+    static var feedURL: String? {
+        (Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
 
     /// `--pretend-version 0.0.1` makes this build act as an older one (to test updating).
     let currentVersion: String = {
@@ -32,6 +51,13 @@ final class Updater {
 
     func start() {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }   // not from `swift run`
+        if Self.feedURL != nil, !CommandLine.arguments.contains("--pretend-version") {
+            let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+            controller.updater.automaticallyChecksForUpdates = autoCheck
+            controller.updater.automaticallyDownloadsUpdates = autoInstall
+            sparkle = controller
+            return
+        }
         Task { try? await Task.sleep(for: .seconds(20)); if autoCheck { check(userInitiated: false) } }
         timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in if self?.autoCheck == true { self?.check(userInitiated: false) } }
@@ -40,6 +66,11 @@ final class Updater {
     }
 
     func check(userInitiated: Bool, installIfFound: Bool = false) {
+        if let sparkle {
+            activateApp()
+            sparkle.checkForUpdates(nil)
+            return
+        }
         if case .checking = state { return }
         if case .downloading = state { return }
         state = .checking
