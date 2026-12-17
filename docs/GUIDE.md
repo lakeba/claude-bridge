@@ -122,13 +122,12 @@ The window shows where the session works, what it cost this week, and roughly wh
 - A terminal session is stopped instead (its history stays on disk).
 
 **In the new account**
-- **Show it when Claude <profile> next starts** (default): nothing is interrupted.
-- **Restart Claude <profile> now**: it appears in the Code sidebar right away. Not for the Claude you're chatting in.
+- **Add it to Claude <profile>** (default): if that Claude is open, Claude Bridge sends it Claude for Mac's own link, `claude://resume?session=<id>`, and it appears in the Code sidebar right away, with nothing interrupted. The app may ask you to confirm taking over a session from another organization. If that Claude is closed, Claude Bridge adds the entry itself and it's there when you open it.
 - **Open it in Terminal**: continues right away with `claude --resume`, in its folder, as the other account.
 
 A moved session carries a small "from <profile>" badge in the menu once it runs.
 
-What happens on disk: the conversation's history file (and its subagents) is copied into the other account's `projects` folder, and a record titled "<name> (from <profile>)" is added to the other Claude for Mac's `claude-code-sessions` folder. Settings that belong to the old account (connectors, Remote Control, computer-use grants) are left out. Claude Bridge checks the record's format first and moves nothing if Claude for Mac has changed it.
+What happens on disk: the conversation's history file (and its subagents) is copied into the other account's `projects` folder, and the other Claude for Mac lists it: through its resume link while it runs, or through a record titled "<name> (from <profile>)" in its `claude-code-sessions` folder while it's closed. Settings that belong to the old account (connectors, Remote Control, computer-use grants) are left out. Claude Bridge checks the record's format first and moves nothing if Claude for Mac has changed it.
 
 What carries over: the conversation, its files and tool results. What doesn't: the old account's tools and connectors, and Claude's earlier private reasoning (current models tie it to the account that produced it).
 

@@ -14,7 +14,7 @@ struct MoveCandidate: Identifiable, Hashable {
 
 /// What happens in the target account after the copy.
 enum AfterMove: String, CaseIterable, Identifiable {
-    case restartApp, terminal, later
+    case addToApp, terminal
     var id: String { rawValue }
 }
 
@@ -73,17 +73,17 @@ extension AppModel {
            let busy = liveSessions(of: from).first(where: { $0.status == "busy" }) {
             return "Claude \(from.displayName) is busy in \"\(busy.name)\". Try again when it's idle, or remove the original later."
         }
-        if after == .restartApp, let busy = liveSessions(of: to).first(where: { $0.status == "busy" }) {
-            return "Claude \(to.displayName) is busy in \"\(busy.name)\". Try again when it's idle, or pick another option."
-        }
         step("Checked that no session it affects is working")
 
         // 2. Copy.
         let result: SessionMover.Result
-        do { result = try SessionMover.move(cliSessionId: c.cliSessionId, appRecord: c.appRecord, from: from, to: to) }
+        // A running Claude for Mac adds the session itself, through its resume link; a closed one reads our record when it starts.
+        let targetApp = instances.first { $0.profileID == to.id }?.appPath
+        do { result = try SessionMover.move(cliSessionId: c.cliSessionId, appRecord: c.appRecord, from: from, to: to,
+                                            addAppRecord: after == .addToApp && targetApp == nil) }
         catch { return "\(error)" }
         movedFrom[c.cliSessionId] = from.displayName
-        step("Copied the conversation\(result.appRecordPath != nil ? " and its Code tab entry" : "") to \(to.displayName)")
+        step("Copied the conversation to \(to.displayName)")
 
         // 3. The original.
         if original != .keep {
@@ -128,14 +128,15 @@ extension AppModel {
         case .terminal:
             do { try ProfileManager.openTerminal(to, resume: c.cliSessionId, in: c.cwd) } catch { return "Terminal didn't open: \(error)" }
             step("Opened it in Terminal as \(to.displayName)")
-        case .restartApp where result.appRecordPath != nil:
-            await quitDesktop(to)
-            openDesktop(to)
-            step("Restarted Claude \(to.displayName): it's in the Code sidebar")
-        case .restartApp:
-            step("Claude \(to.displayName) has no Code tab sessions yet, so it can't list it: open it in Terminal")
-        case .later:
-            if result.appRecordPath != nil { step("It shows in Claude \(to.displayName) the next time that app starts") }
+        case .addToApp:
+            if let app = targetApp {
+                SessionMover.addToRunningApp(at: app, cliSessionId: c.cliSessionId)
+                step("Added it to Claude \(to.displayName)'s Code sidebar (it may ask you to confirm taking it over)")
+            } else if result.appRecordPath != nil {
+                step("Claude \(to.displayName) isn't open: it's in the Code sidebar when you open it")
+            } else {
+                step("Claude \(to.displayName) has no Code tab sessions yet: open it in Terminal, or run claude --resume there")
+            }
         }
         refreshProfiles()
         return nil
@@ -160,7 +161,7 @@ struct MoveSessionView: View {
     @State private var fromID = ""
     @State private var toID = ""
     @State private var sessionID = ""
-    @State private var after: AfterMove = .later
+    @State private var after: AfterMove = .addToApp
     @State private var original: OriginalMode = .removeWhenClosed
     @State private var deleteOriginal = false
     @State private var candidates: [MoveCandidate] = []
@@ -241,9 +242,7 @@ struct MoveSessionView: View {
                 }
             }
             group("Then, in \(t.displayName)") {
-                let n = model.liveSessions(of: t).count
-                option("Show it when Claude \(t.displayName) next starts", "Nothing is interrupted.", .later, $after)
-                option("Restart Claude \(t.displayName) now", "It appears in the Code sidebar right away\(n > 0 ? "; \(n) running session\(n == 1 ? " stops" : "s stop") for a moment" : ""). Not for the Claude you're chatting in.", .restartApp, $after)
+                option("Add it to Claude \(t.displayName)", model.desktopRunning(t) ? "It appears in the Code sidebar right away. Nothing is interrupted." : "Claude \(t.displayName) isn't open: it's in the Code sidebar when you open it.", .addToApp, $after)
                 option("Open it in Terminal", "Continues right away with claude --resume, as \(t.displayName).", .terminal, $after)
             }
             Toggle(isOn: $confirmed) {

@@ -110,7 +110,7 @@ public enum SessionMover {
     /// Copies a session into another profile. `appRecord` is the source app's record, when the
     /// session comes from Claude for Mac; without it (a terminal session) only the history moves.
     public static func move(cliSessionId: String, appRecord: String?, from source: ClaudeProfile, to target: ClaudeProfile,
-                            title: String? = nil, now: Date = Date()) throws -> Result {
+                            title: String? = nil, addAppRecord: Bool = true, now: Date = Date()) throws -> Result {
         guard source.id != target.id else { throw MoveError.sameProfile }
         guard let src = codeFolder(source) else { throw MoveError.noCodeFolder(source.displayName) }
         guard let dst = codeFolder(target) else { throw MoveError.noCodeFolder(target.displayName) }
@@ -135,7 +135,7 @@ public enum SessionMover {
         if fm.fileExists(atPath: sub) { try? fm.copyItem(atPath: sub, toPath: "\(dstProject)/\(cliSessionId)") }
 
         var result = Result(cliSessionId: cliSessionId, historyPath: dstHistory, appRecordPath: nil)
-        if var o = record ?? (target.desktop != nil ? newRecord(cliSessionId: cliSessionId, history: history) : nil),
+        if addAppRecord, var o = record ?? (target.desktop != nil ? newRecord(cliSessionId: cliSessionId, history: history) : nil),
            let folder = recordFolder(in: target) {
             for k in accountBoundKeys { o.removeValue(forKey: k) }
             let id = "local_\(UUID().uuidString.lowercased())"
@@ -183,6 +183,20 @@ public enum SessionMover {
     }
 
     public static func isArchived(_ path: String) -> Bool { (readJSON(path)?["isArchived"] as? Bool) == true }
+
+    /// Claude for Mac's own way to add a Claude Code session while it runs: it imports the
+    /// session from its account's folder and lists it, asking first if it belongs to another organization.
+    public static func resumeLink(_ cliSessionId: String) -> URL? {
+        URL(string: "claude://resume?session=\(cliSessionId)")
+    }
+
+    /// Sends the resume link to one running Claude for Mac by its path (every profile's Claude
+    /// answers claude:// links, so the system's default handler could be the wrong one).
+    @discardableResult
+    public static func addToRunningApp(at appPath: String, cliSessionId: String) -> Bool {
+        guard let link = resumeLink(cliSessionId) else { return false }
+        return ProfileManager.run("/usr/bin/open", ["-a", appPath, link.absoluteString]).status == 0
+    }
 
     /// A minimal record for a terminal session going into Claude for Mac.
     static func newRecord(cliSessionId: String, history: String) -> [String: Any]? {
