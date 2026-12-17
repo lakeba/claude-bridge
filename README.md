@@ -180,7 +180,3 @@ Prefer to build it yourself? `scripts/build-app.sh --install`
 ## Learn more
 
 The **[User and developer guide](docs/GUIDE.md)** covers everything in detail: profiles, the bridge and its safety rules, optional sign-in, updates, releasing, and the project layout.
-
----
-
-<p align="center"><sub>Made with ❤️ and Claude Code.</sub></p>
