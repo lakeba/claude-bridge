@@ -56,9 +56,9 @@ public enum Registry {
     public static func hostApp(of pid: Int32) -> (pid: Int32, path: String)? {
         var p = pid
         for _ in 0..<12 {
-            var info = proc_bsdinfo()
-            guard proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
-            let parent = Int32(info.pbi_ppid)
+            // ps can read the parent of any process; proc_pidinfo can't for system-owned ones (login).
+            guard let parent = Int32(ProfileManager.run("/bin/ps", ["-o", "ppid=", "-p", "\(p)"]).output
+                .trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
             guard parent > 1 else { return nil }
             var buf = [CChar](repeating: 0, count: 4096)
             if proc_pidpath(parent, &buf, UInt32(buf.count)) > 0 {

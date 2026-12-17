@@ -110,9 +110,15 @@ extension AppModel {
         let session = info["session"] as? String ?? ""
         if info["entrypoint"] as? String != "claude-desktop" {
             // A terminal or editor session: bring forward the app it runs in.
+            // Ask Terminal and iTerm, if open, for the tab on the session's terminal device.
+            if let sp = info["pid"] as? Int, let tty = Registry.tty(of: Int32(sp)) {
+                for id in ["com.apple.Terminal", "com.googlecode.iterm2"]
+                where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+                    if Self.selectTab(tty: tty, in: id) { return }
+                }
+            }
             if let sp = info["pid"] as? Int, let host = Registry.hostApp(of: Int32(sp)),
                let app = NSRunningApplication(processIdentifier: host.pid) {
-                if let tty = Registry.tty(of: Int32(sp)), Self.selectTab(tty: tty, in: app.bundleIdentifier ?? "") { return }
                 app.activate(options: [.activateAllWindows])
             } else {
                 NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
