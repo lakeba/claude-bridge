@@ -137,7 +137,9 @@ struct MenuView: View {
                 Spacer()
                 Text("Allowed").font(.callout).foregroundStyle(.secondary)
             }
+            // Smaller groups first, so a long list never pushes another account out of sight.
             let accounts = model.config.accounts.filter { $0.enabled && !model.sessions(in: $0).isEmpty }
+                .sorted { model.sessions(in: $0).count < model.sessions(in: $1).count }
             if accounts.isEmpty {
                 Text("No Claude Code sessions are running.").foregroundStyle(.secondary)
             }
@@ -154,8 +156,8 @@ struct MenuView: View {
                 })
             }
             // A menu bar window takes each view's smallest height, and a ScrollView's is almost
-            // zero: size it to its measured content (up to 260 pt) or the list disappears.
-            .frame(height: min(260, listHeight))
+            // zero: size it to its measured content (up to 340 pt) or the list disappears.
+            .frame(height: min(340, listHeight))
             .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
             Text("From an allowed session, message \"\(model.config.bridgeName)\" with \"@Session name: text\".")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -192,7 +194,7 @@ struct MenuView: View {
                     .rotationEffect(.degrees(isExpanded(a) ? 90 : 0))
                     .font(.caption.weight(.semibold))
                     .frame(width: 10)
-                Text(a.label).fontWeight(.medium)
+                Text(ProfileNaming.titleCase(a.label)).fontWeight(.medium)
                 Text("\(all.count) session\(all.count == 1 ? "" : "s") · \(allowed) allowed")
                     .foregroundStyle(.secondary)
                 Spacer()

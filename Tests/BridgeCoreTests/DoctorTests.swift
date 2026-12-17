@@ -67,4 +67,11 @@ import Testing
         #expect(Doctor.worst(checks) == .problem)
         #expect(Doctor.report(checks, appVersion: "1.0").contains("✗ Claude isn't installed"))
     }
+
+    @Test func flagsSessionNamedLikeTheBridge() {
+        var f = healthy()
+        f.sessionsNamedLikeBridge = ["personal"]
+        #expect(Doctor.run(f).first { $0.id == "name-clash" }?.level == .warning)
+        #expect(!Registry.isBridgeProcess(getpid()))
+    }
 }

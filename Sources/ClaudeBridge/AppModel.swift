@@ -95,7 +95,7 @@ final class AppModel {
     /// Fills the session list without starting the bridge (used by `--snapshot`).
     func previewScan() {
         snapshot.sessions = config.accounts.filter(\.enabled).flatMap { Registry.scan($0, excludingPID: getpid()) }
-            .filter { $0.name != config.bridgeName }
+            .filter { $0.name != config.bridgeName || !Registry.isBridgeProcess($0.pid) }
         snapshot.status = .running
     }
 

@@ -38,6 +38,14 @@ public enum Registry {
         pid > 0 && (kill(pid, 0) == 0 || errno == EPERM)
     }
 
+    /// Whether a pid is a Claude Bridge app (this one or another copy), judged by its executable,
+    /// so a Claude session that happens to carry the bridge's name is never mistaken for it.
+    public static func isBridgeProcess(_ pid: Int32) -> Bool {
+        var buf = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 else { return false }
+        return (String(cString: buf) as NSString).lastPathComponent == "ClaudeBridge"
+    }
+
     /// Live sessions with an inbox socket in one account, excluding the bridge's own pid.
     public static func scan(_ account: AccountConfig, excludingPID ownPID: Int32) -> [SessionRecord] {
         let dir = account.sessionsDir

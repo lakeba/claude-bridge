@@ -13,6 +13,8 @@ extension AppModel {
         f.bridgeStatus = snapshot.status
         f.untrustedVersions = snapshot.untrustedVersions.filter { !$0.hasPrefix("peer protocol") }
         f.socketDir = config.socketDir
+        f.bridgeName = config.bridgeName
+        f.sessionsNamedLikeBridge = snapshot.sessions.filter { $0.name == config.bridgeName }.map { label(for: $0.accountID) }
         f.usesSparkle = updater.usesSparkle
         Task {
             let checks = await Task.detached { () -> [Doctor.Check] in

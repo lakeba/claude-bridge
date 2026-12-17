@@ -47,6 +47,9 @@ public enum Doctor {
         public var untrustedVersions: [String] = []
         public var socketDirWritable = true
         public var socketDir = "/tmp/cc-socks"
+        public var bridgeName = "Claude Bridge"
+        /// Live sessions (not the bridge) whose name is the bridge's name.
+        public var sessionsNamedLikeBridge: [String] = []
         public var usesSparkle = false
         public var ghPath: String?
         public var ghSignedIn = false
@@ -152,6 +155,11 @@ public enum Doctor {
             if !f.untrustedVersions.isEmpty, !isPaused(f.bridgeStatus) {
                 out.append(.init(id: "versions", area: "Bridge", level: .info, title: "New Claude Code version: \(f.untrustedVersions.joined(separator: ", "))",
                                  detail: "Not checked yet with the bridge.", fix: .trustVersions, fixLabel: "Trust"))
+            }
+            if !f.sessionsNamedLikeBridge.isEmpty {
+                out.append(.init(id: "name-clash", area: "Bridge", level: .warning,
+                                 title: "A session is also called \"\(f.bridgeName)\"",
+                                 detail: "In \(f.sessionsNamedLikeBridge.joined(separator: ", ")). Sessions can't tell it from the bridge when they send to \"\(f.bridgeName)\". Rename the session (/rename), or give the bridge another name in Settings → Bridge."))
             }
             if !f.socketDirWritable {
                 out.append(.init(id: "sockets", area: "Bridge", level: .problem, title: "Can't write to \(f.socketDir)",

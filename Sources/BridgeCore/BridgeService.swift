@@ -162,7 +162,7 @@ public final class BridgeService: @unchecked Sendable {
 
     /// Live sessions, without bridge entries (this one or another copy of the app).
     private func liveSessions(_ accounts: [AccountConfig]) -> [SessionRecord] {
-        accounts.flatMap { Registry.scan($0, excludingPID: pid) }.filter { $0.name != config.bridgeName }
+        accounts.flatMap { Registry.scan($0, excludingPID: pid) }.filter { $0.name != config.bridgeName || !Registry.isBridgeProcess($0.pid) }
     }
 
     /// A new Claude Code version is trusted when every live session running it keeps the
