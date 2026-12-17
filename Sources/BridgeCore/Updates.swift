@@ -86,13 +86,25 @@ public enum Updates {
 
     /// Replaces the running app with `newApp` and relaunches it, after this process exits.
     public static func installAndRelaunch(_ newApp: URL, replacing current: URL, waitingFor pid: Int32) throws {
+        let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+        let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ClaudeBridge/update.log").path
+        let app = current.path
         let script = """
         #!/bin/bash
+        mkdir -p "$(dirname "\(log)")"; exec >>"\(log)" 2>&1
+        echo "$(date '+%F %T') installing \(newApp.path) over \(app)"
         for i in $(seq 1 100); do kill -0 \(pid) 2>/dev/null || break; sleep 0.2; done
-        rm -rf "\(current.path).old"
-        mv "\(current.path)" "\(current.path).old" && mv "\(newApp.path)" "\(current.path)" && rm -rf "\(current.path).old"
-        [ -d "\(current.path)" ] || mv "\(current.path).old" "\(current.path)"
-        open "\(current.path)"
+        rm -rf "\(app).old"
+        if mv "\(app)" "\(app).old" && mv "\(newApp.path)" "\(app)"; then rm -rf "\(app).old"; else
+          echo "swap failed, restoring"; [ -d "\(app)" ] || mv "\(app).old" "\(app)"; fi
+        "\(lsregister)" -f "\(app)" || true
+        # Relaunch, and make sure it is really running: a launch right after the swap can be lost.
+        for i in 1 2 3 4 5 6; do
+          pgrep -xq ClaudeBridge && break
+          open "\(app)" || true
+          sleep 3
+        done
+        echo "$(date '+%F %T') done, running: $(pgrep -x ClaudeBridge || echo no)"
         """
         let label = "io.github.lakeba.ClaudeBridge.install.\(UUID().uuidString.prefix(8))"
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(label).sh")
