@@ -327,18 +327,24 @@ struct BridgeTab: View {
 
     var body: some View {
         Form {
-            Section("Name") {
-                TextField("The bridge appears in /list-agents as", text: Binding(
+            Section {
+                TextField("Bridge name", text: Binding(
                     get: { model.config.bridgeName },
                     set: { model.config.bridgeName = $0 }))
                     .onSubmit { model.persist() }
+            } header: {
+                Text("Name")
+            } footer: {
+                Text("To your Claude Code sessions, the bridge looks like one more session with this name: it shows up in their session list (/list-agents), and a session reaches another account by sending a message to it, for example \"send to \(model.config.bridgeName): @Tests: run the suite\". Pick a name none of your sessions use. Press Return to save.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section("Accounts") {
                 ForEach($model.config.accounts) { $account in
                     VStack(alignment: .leading, spacing: 4) {
                         Toggle(isOn: Binding(get: { account.enabled }, set: { account.enabled = $0; model.persist() })) {
                             VStack(alignment: .leading) {
-                                Text(account.label)
+                                Text(ProfileNaming.titleCase(account.label))
                                 Text(ProfileManager.tildify(account.sessionsDir)).font(.caption.monospaced()).foregroundStyle(.secondary)
                             }
                         }
