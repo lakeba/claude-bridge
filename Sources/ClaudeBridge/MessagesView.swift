@@ -118,6 +118,34 @@ enum ProfileColor {
     }
 }
 
+/// A row of colour swatches: "none" plus claude-multiprofile's eight colours.
+struct ColorSwatches: View {
+    @Binding var selection: String?
+    var body: some View {
+        HStack(spacing: 7) {
+            swatch(nil)
+            ForEach(ProfileColors.hues, id: \.name) { swatch($0.name) }
+        }
+    }
+    private func swatch(_ name: String?) -> some View {
+        let selected = selection == name
+        return Button { selection = name } label: {
+            ZStack {
+                if let name, let c = ProfileColor.palette[name] {
+                    Circle().fill(c.gradient)
+                } else {
+                    Circle().fill(Color.secondary.opacity(0.15))
+                    Image(systemName: "nosign").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 20, height: 20)
+            .overlay(Circle().stroke(selected ? Color.primary : Color.clear, lineWidth: 2).padding(-3))
+        }
+        .buttonStyle(.plain)
+        .help(name?.capitalized ?? "Standard Claude icon")
+    }
+}
+
 struct ProfileBadge: View {
     let profile: ClaudeProfile
     var account: AccountInfo? = nil

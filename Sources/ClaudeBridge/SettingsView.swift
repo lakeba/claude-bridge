@@ -188,6 +188,11 @@ private struct ProfileDetail: View {
                     FolderRow(label: "Data folder", path: d.dataDir)
                     if !profile.isDefault {
                         FolderRow(label: "Launcher", path: d.appPath)
+                        LabeledContent("Dock colour") {
+                            ColorSwatches(selection: Binding(get: { profile.desktop?.color },
+                                                             set: { model.setColor($0, for: profile) }))
+                                .disabled(st.copy == .missing)
+                        }
                         LabeledContent("Own copy of Claude") {
                             HStack {
                                 Text(copyText(st.copy)).foregroundStyle(.secondary)

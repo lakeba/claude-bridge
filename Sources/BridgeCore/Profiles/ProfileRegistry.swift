@@ -146,6 +146,17 @@ public enum ProfileRegistry {
         }
     }
 
+    /// Records a profile's Dock colour (nil: none), as claude-multiprofile's `color` command does.
+    public static func updateDesktopColor(_ name: String, _ color: String?) throws {
+        try modify { list in
+            for i in list.indices where (list[i]["name"] as? String) == name {
+                var desktop = list[i]["desktop"] as? [String: Any] ?? [:]
+                desktop["color"] = color ?? NSNull()
+                list[i]["desktop"] = desktop
+            }
+        }
+    }
+
     public static func remove(_ name: String) throws {
         try modify { list in list.removeAll { ($0["name"] as? String) == name } }
     }

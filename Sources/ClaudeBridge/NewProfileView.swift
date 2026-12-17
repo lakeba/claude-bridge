@@ -31,23 +31,33 @@ struct NewProfileView: View {
                 if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
 
                 Section("Apps") {
-                    Toggle("Claude Desktop", isOn: $request.desktop)
-                    Toggle("Claude Code", isOn: $request.code)
-                    Toggle("Own copy of Claude for this profile", isOn: $request.ownCopy)
+                    OptionToggle("Claude Desktop", isOn: $request.desktop,
+                                 detail: "The Claude app, with its own sign-in, chats, projects and connectors for this profile.")
+                    OptionToggle("Claude Code", isOn: $request.code,
+                                 detail: "The claude command in Terminal (and the Code tab of this profile's Desktop app), with its own settings, memory and sign-in.")
+                    OptionToggle("Own copy of Claude", isOn: $request.ownCopy,
+                                 detail: "A private copy of Claude.app for this profile (a few MB). Clicking the profile brings its window forward instead of opening another, and it can have its own Dock colour. Claude Bridge keeps it up to date.")
                         .disabled(!request.desktop)
-                        .help("A few MB (an APFS clone). Clicking the profile then brings its window forward instead of opening another, and Claude Bridge keeps the copy up to date.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        LabeledContent("Dock colour") { ColorSwatches(selection: $request.color) }
+                        Text("Tints Claude's icon in the Dock for this profile, so you can tell its window apart. Needs its own copy of Claude.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .disabled(!request.desktop || !request.ownCopy)
                 }
                 Section("Setup") {
-                    Toggle("Copy my Claude Code setup", isOn: $request.seedCodeSetup)
+                    OptionToggle("Copy my Claude Code setup", isOn: $request.seedCodeSetup,
+                                 detail: "Brings over your settings, CLAUDE.md, skills, commands, agents, hooks, plugins and MCP servers from ~/.claude. Never your conversations, history or sign-in.")
                         .disabled(!request.code)
-                        .help("Settings, CLAUDE.md, skills, commands, agents, hooks, plugins and MCP servers from ~/.claude. Never conversations, history or sign-in.")
-                    Toggle("Copy my Desktop MCP connectors", isOn: $request.copyDesktopConnectors)
+                    OptionToggle("Copy my Desktop MCP connectors", isOn: $request.copyDesktopConnectors,
+                                 detail: "Adds the connectors from your default Claude Desktop to this profile.")
                         .disabled(!request.desktop)
                     if request.copyDesktopConnectors && request.desktop {
                         Text("Connector settings are copied as they are, including any API keys or tokens they hold, which belong to your default account.")
                             .font(.caption).foregroundStyle(.orange)
                     }
-                    Toggle("Separate GitHub CLI login", isOn: $request.isolateGitHub)
+                    OptionToggle("Separate GitHub CLI login", isOn: $request.isolateGitHub,
+                                 detail: "gh commands run by Claude in this profile use their own GitHub account. Sign in once with gh auth login inside the profile.")
                         .disabled(!request.code)
                 }
                 Section("Will create") {
@@ -61,6 +71,7 @@ struct NewProfileView: View {
                 }
             }
             .formStyle(.grouped)
+            .frame(height: 470)   // scrolls, so the window fits smaller screens
 
             if created {
                 VStack(alignment: .leading, spacing: 4) {
@@ -111,6 +122,26 @@ struct PathRow: View {
         LabeledContent(label) {
             Text(ProfileManager.tildify(path)).font(.caption.monospaced()).textSelection(.enabled)
                 .lineLimit(2).multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+/// A switch with a short explanation under its title.
+struct OptionToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+    let detail: String
+    init(_ title: String, isOn: Binding<Bool>, detail: String) {
+        self.title = title
+        self._isOn = isOn
+        self.detail = detail
+    }
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

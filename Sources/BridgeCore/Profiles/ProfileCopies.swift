@@ -53,6 +53,8 @@ extension ProfileManager {
             let r = run("/bin/cp", ["-R", d.claudeAppPath, clone])
             guard r.status == 0 else { throw ProfileError.failed("Could not copy Claude.app: \(r.output)") }
         }
+        // A fresh copy has the standard icon: put the profile's colour back.
+        if let color = d.color { try? ProfileColors.apply(color, to: p) }
         return true
     }
 

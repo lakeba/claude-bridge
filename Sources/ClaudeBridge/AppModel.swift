@@ -172,6 +172,16 @@ final class AppModel {
         photos[p.id] = nil
     }
 
+    func setColor(_ color: String?, for p: ClaudeProfile) {
+        do {
+            try ProfileManager.setColor(color, for: p)
+            lastError = nil
+            lastNotes = statuses[p.id]?.desktopRunning == true
+                ? ["Colour set. Quit and reopen Claude \(p.displayName) to see it in the Dock."] : ["Colour set."]
+        } catch { lastError = "\(error)" }
+        refreshProfiles()
+    }
+
     func adoptCopy(_ p: ClaudeProfile) {
         do { lastNotes = try ProfileManager.adoptCopy(p); lastError = nil } catch { lastError = "\(error)" }
         refreshProfiles()

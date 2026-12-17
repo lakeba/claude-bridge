@@ -13,6 +13,8 @@ public struct NewProfileRequest: Sendable {
     public var isolateGitHub: Bool
     /// Give the Desktop profile its own copy of Claude.app (focus instead of a new window on click).
     public var ownCopy: Bool
+    /// Dock colour (one of ProfileColors.hues), or nil for the standard icon. Needs `ownCopy`.
+    public var color: String? = nil
 
     public init(name: String, desktop: Bool = true, code: Bool = true, seedCodeSetup: Bool = true,
                 copyDesktopConnectors: Bool = false, isolateGitHub: Bool = false, ownCopy: Bool = true) {
@@ -217,6 +219,15 @@ public enum ProfileManager {
             try compileLauncher(name: name, dataDir: dataDir, appPath: launcher, claudeAppPath: target,
                                 codeConfigDir: profile.code?.configDir, ghConfigDir: profile.code?.ghConfigDir,
                                 dedicatedCopy: target != claudeApp)
+            if let color = req.color, target != claudeApp {
+                do {
+                    try ProfileColors.apply(color, to: profile)
+                    profile.desktop?.color = color
+                    notes.append("Dock colour: \(color).")
+                } catch {
+                    notes.append("Could not apply the colour: \(error)")
+                }
+            }
             notes.append("Launcher created: \(tildify(launcher)). Drag it to the Dock if you like.")
         }
 
