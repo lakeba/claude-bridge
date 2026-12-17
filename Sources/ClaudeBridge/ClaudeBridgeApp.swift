@@ -50,8 +50,16 @@ struct ClaudeBridgeApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel(startBridge: Snapshot.folder == nil)
+    let model: AppModel
     private var sigterm: DispatchSourceSignal?
+
+    override init() {
+        // Started from a Claude Code session, the app would carry that session's account setting
+        // and hand it to every Claude it opens. Drop it before anything starts.
+        ProfileManager.clearClaudeSettings()
+        model = AppModel(startBridge: Snapshot.folder == nil)
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let folder = Snapshot.folder { Snapshot.run(model: model, into: folder) }

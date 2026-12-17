@@ -17,6 +17,7 @@ public enum Doctor {
         case installClaude
         case installGH
         case revealLog
+        case restartDesktop(profile: String)
     }
 
     public struct Check: Identifiable, Hashable, Sendable {
@@ -53,6 +54,8 @@ public enum Doctor {
         public var usesSparkle = false
         public var ghPath: String?
         public var ghSignedIn = false
+        /// For each profile whose Claude for Mac runs: the Claude Code folder its process was given (nil: none).
+        public var runningConfigDirs: [String: String?] = [:]
         public init() {}
     }
 
@@ -77,6 +80,11 @@ public enum Doctor {
         if f.registryCorrupt {
             out.append(.init(id: "registry", area: "Profiles", level: .problem, title: "The profile list can't be read",
                              detail: "\(ProfileManager.tildify(ProfileRegistry.path)) isn't valid JSON. Claude Bridge won't change it until it's fixed."))
+        }
+        if let d = f.profiles.first(where: \.isDefault), let observed = f.runningConfigDirs[d.id], observed != nil {
+            out.append(.init(id: "default-env", area: "Profile · Default", level: .problem, title: "The Default Claude runs Code sessions in another account",
+                             detail: "It was started with \(ProfileManager.tildify(observed!)), so its new Code sessions go to that account. Restart it once nothing is running.",
+                             fix: .restartDesktop(profile: d.id), fixLabel: "Restart"))
         }
         for p in f.profiles where !p.isDefault {
             let s = f.statuses[p.id] ?? ProfileStatus()
@@ -106,6 +114,11 @@ public enum Doctor {
                     out.append(.init(id: "\(p.id)-color", area: area, level: .warning, title: "Its Dock colour is gone",
                                      detail: "An update replaced the app and dropped its tinted icon.",
                                      fix: .reapplyColor(profile: p.id), fixLabel: "Reapply"))
+                }
+                if let observed = f.runningConfigDirs[p.id], observed != expectedConfigDir(p) {
+                    out.append(.init(id: "\(p.id)-env", area: area, level: .problem, title: "Its Claude runs Code sessions in the wrong account",
+                                     detail: "It was started with \(observed.map(ProfileManager.tildify) ?? "no profile folder") instead of \(expectedConfigDir(p).map(ProfileManager.tildify) ?? "the default"), so new Code sessions go to another account. Restart it once nothing is running.",
+                                     fix: .restartDesktop(profile: p.id), fixLabel: "Restart"))
                 }
                 if s.openOnWrongAccount {
                     out.append(.init(id: "\(p.id)-wrong", area: area, level: .warning, title: "Open on the wrong account",
@@ -180,6 +193,17 @@ public enum Doctor {
             }
         }
         return out
+    }
+
+    /// The folder a profile's Claude for Mac should hand to Claude Code (its launcher sets it).
+    static func expectedConfigDir(_ p: ClaudeProfile) -> String? { p.isDefault ? nil : p.code?.configDir }
+
+    /// The CLAUDE_CONFIG_DIR a running process was started with, read from `ps eww`.
+    public static func configDir(ofPID pid: Int32) -> String?? {
+        let out = ProfileManager.run("/bin/ps", ["eww", "-o", "command=", "-p", "\(pid)"]).output
+        guard !out.isEmpty else { return .none }
+        guard let r = out.range(of: " CLAUDE_CONFIG_DIR=") else { return .some(nil) }
+        return .some(String(out[r.upperBound...].prefix { !$0.isWhitespace }))
     }
 
     static func isPaused(_ s: BridgeStatus) -> Bool { if case .paused = s { return true }; return false }

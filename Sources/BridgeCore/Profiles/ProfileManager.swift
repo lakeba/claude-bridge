@@ -471,10 +471,31 @@ public enum ProfileManager {
     }
 
     @discardableResult
+    /// Settings that pick a Claude account or say a program runs inside Claude Code. Claude Bridge
+    /// may itself be started from a Claude Code session (with one of them set); whatever it opens
+    /// must never inherit them, or a profile's Claude would run on another account's folder.
+    public static func isClaudeSetting(_ name: String) -> Bool {
+        name.hasPrefix("CLAUDE") || name.hasPrefix("ANTHROPIC_") || name == "GH_CONFIG_DIR"
+    }
+
+    /// The environment without Claude settings.
+    public static func cleanEnvironment(_ env: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        env.filter { !isClaudeSetting($0.key) }
+    }
+
+    /// Removes Claude settings from this process, before anything is opened. Returns the names removed.
+    @discardableResult
+    public static func clearClaudeSettings() -> [String] {
+        let names = ProcessInfo.processInfo.environment.keys.filter(isClaudeSetting).sorted()
+        for n in names { unsetenv(n) }
+        return names
+    }
+
     static func run(_ exe: String, _ args: [String]) -> (status: Int32, output: String) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
+        p.environment = cleanEnvironment()
         let pipe = Pipe()
         p.standardOutput = pipe
         p.standardError = pipe

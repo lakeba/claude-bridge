@@ -63,3 +63,10 @@ import Testing
         #expect(Data(base64Encoded: ReleaseKey.publicKey)?.count == 32)
     }
 }
+
+@Suite struct EnvironmentTests {
+    @Test func dropsClaudeSettings() {
+        let env = ["CLAUDE_CONFIG_DIR": "/x", "CLAUDECODE": "1", "ANTHROPIC_API_KEY": "k", "GH_CONFIG_DIR": "/g", "HOME": "/h", "PATH": "/bin"]
+        #expect(ProfileManager.cleanEnvironment(env) == ["HOME": "/h", "PATH": "/bin"])
+    }
+}

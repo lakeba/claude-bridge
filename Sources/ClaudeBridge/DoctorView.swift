@@ -16,9 +16,11 @@ extension AppModel {
         f.bridgeName = config.bridgeName
         f.sessionsNamedLikeBridge = snapshot.sessions.filter { $0.name == config.bridgeName }.map { label(for: $0.accountID) }
         f.usesSparkle = updater.usesSparkle
+        let running = instances.compactMap { i in i.profileID.map { ($0, i.pid) } }
         Task {
             let checks = await Task.detached { () -> [Doctor.Check] in
                 var facts = f
+                for (id, pid) in running { if let dir = Doctor.configDir(ofPID: pid) { facts.runningConfigDirs[id] = dir } }
                 Doctor.gatherLocalFacts(into: &facts)
                 return Doctor.run(facts)
             }.value
@@ -41,6 +43,14 @@ extension AppModel {
         case .installClaude: NSWorkspace.shared.open(URL(string: "https://claude.ai/download")!)
         case .installGH: NSWorkspace.shared.open(URL(string: "https://cli.github.com")!)
         case .revealLog: NSWorkspace.shared.open(logFileURL)
+        case .restartDesktop(let id):
+            guard let p = profiles.first(where: { $0.id == id }) else { break }
+            if let busy = liveSessions(of: p).first(where: { $0.status == "busy" }) {
+                lastError = "Claude \(p.displayName) is working in \"\(busy.name)\". Try again when it's idle."
+                return
+            }
+            Task { await quitDesktop(p); openDesktop(p); try? await Task.sleep(for: .seconds(3)); runDoctor() }
+            return
         }
         refreshProfiles()
         // Give the bridge a moment to pick up a config change before checking again.

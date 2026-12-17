@@ -68,6 +68,7 @@ if [ "${1:-}" = "--install" ]; then
   mkdir -p "$HOME/Applications"
   rm -rf "$DEST"
   cp -R "$APP" "$DEST"
-  open "$DEST"
+  # Never hand this shell's Claude settings (e.g. when run from a Claude Code session) to the app.
+  env -i HOME="$HOME" USER="$USER" PATH="$PATH" LANG="${LANG:-en_US.UTF-8}" open "$DEST"
   echo "Installed and opened $DEST"
 fi

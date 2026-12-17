@@ -139,6 +139,7 @@ Menu bar → **Doctor…** checks the whole setup and shows each result as ✓ f
 |---|---|---|
 | Claude | Claude for Mac and Claude Code are installed | Get Claude… |
 | Each profile | Dock app present, signed in, own copy of Claude current, Dock colour still applied, not open on the wrong account, not sharing an account with another profile, `claude-<name>` alias still in the shell file | Update the copy, reapply the colour |
+| Claude for Mac | Each profile's running Claude was started with its own Claude Code folder (a Claude started with another account's setting puts new Code sessions in that account) | Restart it |
 | Bridge | On, running, no untested Claude Code version, socket folder writable | Turn on, trust the version, show the log |
 | Updates | `gh` installed and signed in (until updates come from the website) | Get gh… |
 
