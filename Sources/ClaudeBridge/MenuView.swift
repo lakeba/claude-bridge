@@ -142,8 +142,10 @@ struct MenuView: View {
                 }
                 .padding(.trailing, 4)
             }
-            .frame(maxHeight: 240)
-            .fixedSize(horizontal: false, vertical: accounts.flatMap { model.sessions(in: $0) }.count < 9)
+            // A menu bar window takes each view's smallest height, and a ScrollView's is almost
+            // zero: give the list a real height (its rows, up to 260 pt) or it disappears.
+            .frame(height: min(260, CGFloat(accounts.flatMap { model.sessions(in: $0) }.count) * 24
+                                    + CGFloat(accounts.count) * 22))
             Text("From an allowed session, message \"\(model.config.bridgeName)\" with \"@Session name: text\".")
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
