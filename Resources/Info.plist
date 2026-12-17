@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.0</string>
+	<string>0.3.1</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,7 +30,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>18</string>
+	<string>20</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
@@ -39,15 +39,15 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Private project.</string>
-	<key>SupabaseAnonKey</key>
-	<string></string>
-	<key>SupabaseURL</key>
-	<string></string>
 	<key>SUFeedURL</key>
 	<string></string>
 	<key>SUPublicEDKey</key>
 	<string>PFsVDPCHddyJFRu3u6dHn/Je770lcClhjognO9SGXX4=</string>
 	<key>SUScheduledCheckInterval</key>
 	<integer>21600</integer>
+	<key>SupabaseAnonKey</key>
+	<string></string>
+	<key>SupabaseURL</key>
+	<string></string>
 </dict>
 </plist>
