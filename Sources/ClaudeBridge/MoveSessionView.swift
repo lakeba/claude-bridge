@@ -27,12 +27,15 @@ enum OriginalMode: String, CaseIterable, Identifiable {
 extension AppModel {
     func moveCandidates(from p: ClaudeProfile) -> [MoveCandidate] {
         let code = p.code?.configDir ?? ""
+        // Scheduled-task runs stay with their task: they can't move.
+        let scheduled = Set(SessionMover.appSessions(of: p).filter(\.isScheduledRun).map(\.cliSessionId))
         var out = SessionMover.appSessions(of: p)
+            .filter { !$0.isScheduledRun }
             .filter { SessionMover.historyFile(cliSessionId: $0.cliSessionId, in: code) != nil }
             .map { MoveCandidate(cliSessionId: $0.cliSessionId, title: $0.title, cwd: $0.cwd, appRecord: $0.path, lastActivity: $0.lastActivity) }
         let known = Set(out.map(\.cliSessionId))
         for s in snapshot.sessions where s.accountID == p.sessionsDir {
-            guard let id = s.sessionId, !known.contains(id), let code = p.code?.configDir,
+            guard let id = s.sessionId, !known.contains(id), !scheduled.contains(id), let code = p.code?.configDir,
                   let h = SessionMover.historyFile(cliSessionId: id, in: code) else { continue }
             out.append(MoveCandidate(cliSessionId: id, title: s.name, cwd: SessionMover.firstCwd(h) ?? "~",
                                      appRecord: nil, lastActivity: SessionMover.modified(h)))

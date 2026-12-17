@@ -16,6 +16,9 @@ public enum SessionMover {
         public var title: String
         public var cwd: String
         public var lastActivity: Date
+        /// A run of a scheduled task: each run is its own session.
+        public var scheduledTaskId: String? = nil
+        public var isScheduledRun: Bool { scheduledTaskId != nil }
     }
 
     public enum MoveError: Error, CustomStringConvertible {
@@ -61,7 +64,8 @@ public enum SessionMover {
                   let sid = o["sessionId"] as? String, let cli = o["cliSessionId"] as? String else { continue }
             let ms = (o["lastActivityAt"] as? NSNumber)?.doubleValue ?? 0
             out.append(AppSession(path: file, sessionId: sid, cliSessionId: cli, title: o["title"] as? String ?? "Untitled",
-                                  cwd: o["cwd"] as? String ?? "", lastActivity: Date(timeIntervalSince1970: ms / 1000)))
+                                  cwd: o["cwd"] as? String ?? "", lastActivity: Date(timeIntervalSince1970: ms / 1000),
+                                  scheduledTaskId: o["scheduledTaskId"] as? String))
         }
         return out.sorted { $0.lastActivity > $1.lastActivity }
     }

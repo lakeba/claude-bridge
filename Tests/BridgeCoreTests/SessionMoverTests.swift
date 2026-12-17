@@ -37,6 +37,7 @@ import Testing
         try JSONSerialization.data(withJSONObject: record).write(to: URL(fileURLWithPath: recPath))
 
         #expect(SessionMover.appSessions(of: a).map(\.title) == ["Shop"])
+        #expect(SessionMover.appSessions(of: a).first?.isScheduledRun == false)
         let r = try SessionMover.move(cliSessionId: cli, appRecord: recPath, from: a, to: b)
         #expect(fm.fileExists(atPath: "\(b.code!.configDir)/projects/-Users-me-shop/\(cli).jsonl"))
         #expect(fm.fileExists(atPath: "\(b.code!.configDir)/projects/-Users-me-shop/\(cli)/subagents"))

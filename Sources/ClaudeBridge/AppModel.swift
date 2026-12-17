@@ -294,7 +294,9 @@ final class AppModel {
 
     /// Allowed sessions first, then the rest, each alphabetically.
     func sessions(in account: AccountConfig) -> [SessionRecord] {
-        let list = snapshot.sessions.filter { $0.accountID == account.id }
+        // Scheduled-task runs are left out: each run is a session of its own and they can't move.
+        let scheduled = Set(sidebarSessions.values.joined().filter(\.isScheduledRun).map(\.cliSessionId))
+        let list = snapshot.sessions.filter { $0.accountID == account.id && !scheduled.contains($0.sessionId ?? "") }
         return list.filter { isAllowed($0) } + list.filter { !isAllowed($0) }
     }
 
@@ -387,7 +389,7 @@ extension AppModel {
     func idleSidebarSessions(in a: AccountConfig) -> [SessionMover.AppSession] {
         guard let p = profile(forAccount: a) else { return [] }
         let running = Set(sessions(in: a).compactMap(\.sessionId))
-        return (sidebarSessions[p.id] ?? []).filter { !running.contains($0.cliSessionId) }
+        return (sidebarSessions[p.id] ?? []).filter { !running.contains($0.cliSessionId) && !$0.isScheduledRun }
     }
 
     /// Opens a session in its profile's Claude for Mac (starting that Claude if needed).
