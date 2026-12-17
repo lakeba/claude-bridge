@@ -309,6 +309,9 @@ struct MenuView: View {
             }
             MenuItem("Settings…", shortcut: "⌘,") { openSettings(); activateApp() }
                 .keyboardShortcut(",", modifiers: .command)
+            MenuItem(model.doctorIssues > 0 ? "Doctor… (\(model.doctorIssues) to look at)" : "Doctor…") {
+                openWindow(id: "doctor"); activateApp()
+            }
             MenuItem("Open Log") { NSWorkspace.shared.open(model.logFileURL) }
             MenuDivider()
             MenuItem("Quit Claude Bridge", shortcut: "⌘Q") { NSApp.terminate(nil) }

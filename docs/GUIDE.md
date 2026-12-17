@@ -98,6 +98,19 @@ It never reads the `.key` files or any token, and it removes its entries when it
 - **Log.** `~/Library/Logs/ClaudeBridge/bridge.log` records metadata only. Message text is logged only if you turn that on.
 - **Messages are not consent.** Claude Code never treats a cross-session message as the user's approval. Still, consider `crossSessionInbound: "hold"` in the settings of accounts whose sessions run in bypass or auto mode.
 
+## Doctor
+
+Menu bar → **Doctor…** checks the whole setup and shows each result as ✓ fine, ⓘ for your information, ⚠︎ worth a look, or ✗ needs fixing:
+
+| Area | What it checks | One-click fix |
+|---|---|---|
+| Claude | Claude for Mac and Claude Code are installed | Get Claude… |
+| Each profile | Dock app present, signed in, own copy of Claude current, Dock colour still applied, not open on the wrong account, not sharing an account with another profile, `claude-<name>` alias still in the shell file | Update the copy, reapply the colour |
+| Bridge | On, running, no untested Claude Code version, socket folder writable | Turn on, trust the version, show the log |
+| Updates | `gh` installed and signed in (until updates come from the website) | Get gh… |
+
+It runs once 20 seconds after launch; the menu item then shows how many things need a look. **Copy Report** puts a plain-text summary on the clipboard for a GitHub issue: paths and versions, no account names or emails. Every check only reads; nothing changes until you click a fix.
+
 ## Updates
 
 The app checks this repository's GitHub Releases at launch and every 6 hours. Because the repository is private, it downloads through the GitHub CLI (`gh`), which must be installed and signed in (`gh auth login`).

@@ -23,6 +23,12 @@ struct ClaudeBridgeApp: App {
         }
         .windowResizability(.contentSize)
 
+        Window("Doctor", id: "doctor") {
+            DoctorView(model: delegate.model)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+
         Window("New Profile", id: "new-profile") {
             NewProfileView(model: delegate.model)
         }

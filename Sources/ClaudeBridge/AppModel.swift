@@ -27,6 +27,10 @@ final class AppModel {
     let account = AccountService()
     /// Replies already seen in the Messages window.
     var readInboxCount = 0
+    /// The last Doctor run (see DoctorView.swift).
+    var doctorChecks: [Doctor.Check] = []
+    var doctorRunning = false
+    var doctorCheckedAt: Date?
 
     @ObservationIgnored private var service: BridgeService!
     @ObservationIgnored private var timer: Timer?
@@ -52,6 +56,11 @@ final class AppModel {
                 try? await Task.sleep(for: .milliseconds(800))
                 self?.refreshProfiles()
             }
+        }
+        // A first Doctor run once things have settled, so the menu can flag problems.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            self?.runDoctor()
         }
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshProfiles() }

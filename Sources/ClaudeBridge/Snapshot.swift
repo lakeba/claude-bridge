@@ -15,6 +15,15 @@ enum Snapshot {
     static func run(model: AppModel, into folder: String) {
         model.previewScan()
         model.claudeCLIInstalled = ProfileManager.claudeCLI() != nil
+        model.refreshProfiles(save: false)
+        var facts = Doctor.Facts()
+        facts.profiles = model.profiles
+        facts.statuses = model.statuses
+        facts.bridgeEnabled = model.config.enabled
+        facts.socketDir = model.config.socketDir
+        Doctor.gatherLocalFacts(into: &facts)
+        model.doctorChecks = Doctor.run(facts)
+        model.doctorCheckedAt = Date()
         let views: [(String, AnyView)] = [
             ("menu", AnyView(MenuView(model: model))),
             ("settings-general", AnyView(GeneralTab(model: model).frame(width: 620, height: 440))),
@@ -24,6 +33,7 @@ enum Snapshot {
             ("settings-about", AnyView(AboutTab(model: model).frame(width: 620, height: 440))),
             ("new-profile", AnyView(NewProfileView(model: model))),
             ("messages", AnyView(MessagesView(model: model))),
+            ("doctor", AnyView(DoctorView(model: model))),
         ]
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         // The menu bar icon, on a light and a dark strip.

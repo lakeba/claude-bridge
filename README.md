@@ -11,8 +11,15 @@
 </p>
 
 <p align="center">
-  macOS 14+ · Apple silicon &amp; Intel · Claude Desktop · Claude Code · menu bar app<br>
-  <b>Free and open source</b> · <a href="LICENSE">MIT License</a>
+  <a href="https://github.com/lakeba/claude-bridge/actions/workflows/ci.yml"><img src="https://github.com/lakeba/claude-bridge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/lakeba/claude-bridge/releases/latest"><img src="https://img.shields.io/badge/download-DMG-c9643c" alt="Download"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-555" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-555" alt="Universal">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <b>Free and open source</b> · Claude Desktop · Claude Code · menu bar app
 </p>
 
 <p align="center">
@@ -124,6 +131,7 @@ You stay in charge: sessions only talk if **you** tick them as allowed, and Clau
 | 🛟 **Right account, always** | A profile opened the wrong way is reopened on the right account automatically; two profiles signed in to the same account trigger a warning. |
 | 🔄 **Always current** | Each profile's copy of Claude is kept up to date, and Claude Bridge updates itself, checking every update's signature. |
 | 🔒 **Safe by default** | Per-account allow lists, rate limits, loop protection, a version guard, and logs that record who talked to whom, never what was said. |
+| 🩺 **Doctor** | One window checks Claude, every profile, the bridge and updates, fixes the common problems with one click, and copies a report for an issue. |
 | 🤝 **claude-multiprofile compatible** | Shares its files with [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile): profiles made in either tool work in both. |
 
 ## What people orchestrate
@@ -148,7 +156,7 @@ mindmap
 
 ## Free and open source
 
-Claude Bridge is **free, with every feature included**, and **open source under the [MIT License](LICENSE)**. Read the code, build it yourself, change it, share it. Issues and pull requests are welcome.
+Claude Bridge is **free, with every feature included**, and **open source under the [MIT License](LICENSE)**. Read the code, build it yourself, change it, share it. Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems privately as [SECURITY.md](SECURITY.md) explains.
 
 ## Install
 
@@ -160,9 +168,21 @@ Claude Bridge is **free, with every feature included**, and **open source under 
 
 > **First launch:** until public builds are notarized by Apple, macOS asks you to confirm the app once. The installer window shows how: **System Settings → Privacy & Security → Open Anyway**.
 
-Then: **New Profile…** for each account, sign in once in each, tick the sessions that may talk, and give your lead session its first plan.
+## Getting started in five minutes
 
-Prefer to build it yourself? `scripts/build-app.sh --install`
+1. **Add an account.** Menu bar → **New Profile…**, give it a name (say *Work*), pick a Dock colour.
+   <br><sub>Each profile gets its own Claude in the Dock and its own `claude-work` command in the terminal.</sub>
+2. **Sign in once.** Open the new profile's Claude and sign in to that account. Repeat for each account.
+   <br><sub>The menu bar shows a coloured dot for every account that's open.</sub>
+3. **Start sessions.** Run `claude` (or `claude-work`) in the projects you want, and give each a name with `/rename`.
+4. **Allow who may talk.** Menu bar → tick the sessions that may reach other accounts.
+   <br><sub>Nothing crosses accounts until you tick it.</sub>
+5. **Give your lead a plan.** In your lead session: *"Ask @Tests to run the suite and @Research to check the API, then summarise."*
+   <br><sub>Replies come back to the lead by themselves.</sub>
+
+Something off? Menu bar → **Doctor…** checks everything and fixes what it can.
+
+Prefer to build it yourself? `scripts/build-app.sh --install`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Good to know
 
