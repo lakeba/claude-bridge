@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bring a session home</title>
+<meta name="claude:search" content="Design for moving a running Claude Code session from one Mac to another with Claude Bridge, through an encrypted relay. It shows the system as a diagram, the invite-link pairing flow, the transfer flow step by step, interface mockups, what the relay can and cannot see, the database tables and a build plan. A product design spec with sequence diagrams and app mockups.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120c09);--ink:light-dark(#0b0b10,#f3ece7);--soft:light-dark(#5d5a58,#b7aca4);--clay:#c9643c;--clayInk:light-dark(#a44f2e,#f09a74);--mist:light-dark(#fbefe8,#22160f);--line:light-dark(#e7ded8,#3a2b22);--card:light-dark(#ffffff,#1b120d);--ok:light-dark(#0f7a4a,#5fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:10px}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--soft);max-width:62ch}
+.clay{background:var(--clay);color:#fff}
+.clay p,.clay .lead{color:#fff}
+.mist{background:var(--mist)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.key{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.key span{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;background:var(--card)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--mist);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:8px;max-width:70ch}
+svg{max-width:100%;height:auto;display:block}
+.dia{overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(16px,3vw,32px);align-items:start}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{position:relative;padding:12px 0 12px 46px;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:0}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:12px;width:30px;height:30px;border-radius:50%;background:var(--clay);color:#fff;font:600 15px/30px "Space Grotesk",sans-serif;text-align:center}
+.steps b{display:block}
+.steps small{color:var(--soft);font-size:14px}
+.mock{background:var(--mist);border-radius:16px;padding:clamp(14px,2.4vw,24px)}
+.win{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 0 var(--line)}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--soft)}
+.bar i{width:11px;height:11px;border-radius:50%;background:var(--line);display:inline-block}
+.in{padding:14px 16px;font-size:14px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.row .sp{margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.btn{display:inline-block;border:1px solid var(--line);border-radius:7px;padding:5px 12px;font-size:13px;background:var(--card);color:var(--ink)}
+.btn.p{background:var(--clay);border-color:var(--clay);color:#fff}
+.muted{color:var(--soft);font-size:13px}
+.code{font:500 22px/1.2 "Space Grotesk",sans-serif;letter-spacing:.02em;background:var(--mist);border-radius:8px;padding:10px 12px;text-align:center;margin:10px 0}
+.link{font:13px/1.4 ui-monospace,Menlo,monospace;background:var(--mist);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+.opt{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.opt input{margin-top:3px}
+.see{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.see div{border-radius:12px;padding:16px;background:var(--card);border:1px solid var(--line)}
+.see ul{margin:0;padding-left:18px}
+.see li{margin:4px 0}
+.pk{display:grid;gap:8px}
+.pk .r{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.pk .t{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.pk .t span{display:block;height:100%;background:var(--clay)}
+.pk .v{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+@media(max-width:560px){.pk .r{grid-template-columns:minmax(0,1fr) 4.5em}.pk .t{grid-column:1/-1;order:3}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.scroll{overflow-x:auto}
+pre{background:var(--mist);border-radius:10px;padding:14px;font-size:13px;overflow-x:auto;margin:0}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.92em;overflow-wrap:anywhere}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+.phases div{border-top:4px solid var(--clay);padding-top:10px}
+.phases b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.note{font-size:13px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+
+.sf{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(18px,3vw,30px);margin-top:22px}
+.shot{display:flex;flex-direction:column;gap:10px}
+.shot header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.shot header b{font:600 18px/1.2 "Space Grotesk",sans-serif}
+.who{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--line);color:var(--ink)}
+.who.o{background:#e7eefc;color:#1b3f8f}.who.h{background:#fde6db;color:#8a3a17}
+:root[data-theme=dark] .who.o{background:#1b2a48;color:#b9ccf5}:root[data-theme=dark] .who.h{background:#3a1d10;color:#f5c2a8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .who.o{background:#1b2a48;color:#b9ccf5}:root:not([data-theme=light]) .who.h{background:#3a1d10;color:#f5c2a8}}
+.desk{background:light-dark(#d9dde4,#1d1f24);border-radius:14px;padding:16px;display:flex;justify-content:center}
+.mac,.menu,.noti,.desk{--mbg:light-dark(#ececec,#2c2c2e);--mfg:light-dark(#1d1d1f,#f2f2f7);--msub:light-dark(#6e6e73,#a1a1a6);--mline:light-dark(#d2d2d7,#48484a);--mfield:light-dark(#ffffff,#1c1c1e);--blue:#0a7aff}
+.mac{width:100%;max-width:440px;background:var(--mbg);color:var(--mfg);border-radius:11px;border:1px solid var(--mline);box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:13px;line-height:1.4;overflow:hidden}
+.tb{height:30px;display:flex;align-items:center;gap:7px;padding:0 11px;border-bottom:1px solid var(--mline);position:relative}
+.tb i{width:12px;height:12px;border-radius:50%;display:inline-block}.tb i:nth-child(1){background:#ff5f57}.tb i:nth-child(2){background:#febc2e}.tb i:nth-child(3){background:#28c840}
+.tb span{position:absolute;left:0;right:0;text-align:center;font-weight:600;font-size:13px;pointer-events:none}
+.mb{padding:16px 18px}
+.mb h4{font-size:15px;margin:0 0 4px;font-weight:600}
+.ms{color:var(--msub);font-size:12px}
+.field{background:var(--mfield);border:1px solid var(--mline);border-radius:6px;padding:6px 8px;font-size:12.5px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.mbtn{border:1px solid var(--mline);background:var(--mfield);color:var(--mfg);border-radius:6px;padding:3px 12px;font-size:13px;line-height:20px;box-shadow:0 1px 0 rgba(0,0,0,.05)}
+.mbtn.def{background:var(--blue);border-color:var(--blue);color:#fff}
+.mbtn.off{opacity:.45}
+.mbtn.danger{color:#d70015}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:7px 0}
+.chk input{margin:2px 0 0;accent-color:var(--blue)}
+.sep{border-top:1px solid var(--mline);margin:10px 0}
+.words{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.words span{background:var(--mfield);border:1px solid var(--mline);border-radius:8px;padding:9px 4px;text-align:center;font-weight:600;font-size:14px}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--mline);border-top-color:var(--blue);display:inline-block;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.prog{height:6px;border-radius:3px;background:var(--mline);overflow:hidden;margin-top:4px}.prog span{display:block;height:100%;background:var(--blue)}
+.pane{display:grid;grid-template-columns:110px minmax(0,1fr)}
+.side{border-right:1px solid var(--mline);padding:10px 6px;font-size:12px}
+.side div{padding:4px 8px;border-radius:5px}.side .on{background:var(--blue);color:#fff}
+.peer{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--mline)}
+.peer:first-child{border-top:0}
+.ico{width:30px;height:30px;border-radius:7px;background:light-dark(#d1d1d6,#48484a);display:grid;place-items:center;font-size:15px;flex:none}
+.tog{width:26px;height:15px;border-radius:8px;background:#34c759;position:relative;flex:none;margin-top:2px}.tog::after{content:"";position:absolute;right:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#fff}
+.tog.x{background:var(--mline)}.tog.x::after{left:2px;right:auto}
+.menu{width:100%;max-width:330px;background:light-dark(rgba(246,246,246,.98),rgba(40,40,42,.98));color:var(--mfg);border:1px solid var(--mline);border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px 0;font-size:13px}
+.menu .h{color:var(--msub);font-size:11.5px;font-weight:600;padding:6px 14px 2px;display:flex;justify-content:space-between}
+.menu .it{display:flex;align-items:center;gap:7px;padding:3px 14px;min-height:24px}
+.menu .it.hl{background:var(--blue);color:#fff;border-radius:5px;margin:0 5px;padding:3px 9px}
+.menu .it.hl .ms{color:#dbe9ff}
+.menu .sepm{border-top:1px solid var(--mline);margin:5px 12px}
+.menu .d{width:7px;height:7px;border-radius:50%;flex:none}
+.menu .r{margin-left:auto}
+.pill{font-size:10.5px;border-radius:999px;padding:0 6px;background:light-dark(#e1ecff,#1d3557);color:light-dark(#0a4fb3,#9ec5ff)}
+.noti{width:100%;max-width:360px;background:light-dark(rgba(255,255,255,.96),rgba(44,44,46,.96));color:var(--mfg);border:1px solid var(--mline);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:11px 13px;display:flex;gap:10px;font-size:12.5px}
+.noti b{display:block;font-size:13px}
+.appicon{width:30px;height:30px;border-radius:7px;background:#c9643c;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;font-size:12px}
+.stack2{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%}
+.why{font-size:14px;color:var(--soft);margin:0}
+.why b{color:var(--ink)}
+.errs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:16px}
+.lane{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 0;font-size:14px;color:var(--soft)}
+.lane span{display:inline-flex;align-items:center;gap:6px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <h1>Bring a session home</h1>
+   <p class="lead" style="margin-top:14px">Pick a Claude Code session running on your office Mac, and continue it on the Mac in front of you: the conversation, the project with its unsaved changes, and its place in Claude for Mac. The two Claude Bridges pair once with an invite link and talk through a relay that only ever sees locked boxes.</p>
+   <div class="key"><span>Pair once, by link</span><span>Relay: Supabase</span><span>End-to-end encrypted</span><span>Office copy stops itself</span></div>
+  </div>
+  <figure>
+   <svg viewBox="0 0 640 350" role="img" aria-label="The home Mac and the office Mac each run Claude Bridge; they exchange requests and an encrypted package through a Supabase relay that stores only ciphertext.">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g fill="none" stroke="currentColor" stroke-width="1.6">
+     <rect x="14" y="70" width="168" height="190" rx="14"/>
+     <rect x="458" y="70" width="168" height="190" rx="14"/>
+     <rect x="236" y="104" width="168" height="122" rx="14" stroke="var(--clay)" stroke-width="2.4"/>
+    </g>
+    <g fill="currentColor" font-family="Space Grotesk, sans-serif" font-size="15" text-anchor="middle">
+     <text x="98" y="96" font-weight="600">Office Mac</text>
+     <text x="542" y="96" font-weight="600">Home Mac</text>
+     <text x="320" y="130" font-weight="600" fill="var(--clay)">Relay</text>
+    </g>
+    <g fill="currentColor" font-family="Inter, sans-serif" font-size="12" text-anchor="middle">
+     <text x="98" y="128">Claude for Mac</text><text x="98" y="146">session running</text>
+     <text x="98" y="196">Claude Bridge</text><text x="98" y="214">packs + locks</text>
+     <text x="542" y="128">Claude Bridge</text><text x="542" y="146">unlocks + unpacks</text>
+     <text x="542" y="196">Claude for Mac</text><text x="542" y="214">session continues</text>
+     <text x="320" y="152">Supabase</text>
+     <text x="320" y="176">requests (realtime)</text>
+     <text x="320" y="196">locked package (storage)</text>
+     <text x="320" y="214">public keys only</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.4" fill="none" opacity=".35"><line x1="38" y1="166" x2="158" y2="166"/><line x1="482" y1="166" x2="602" y2="166"/></g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none">
+     <line x1="182" y1="150" x2="234" y2="150" marker-end="url(#ah)" marker-start="url(#ah)"/>
+     <line x1="406" y1="150" x2="456" y2="150" marker-end="url(#ah)" marker-start="url(#ah)"/>
+     <line x1="182" y1="200" x2="234" y2="200" marker-end="url(#ah)" stroke="var(--clay)" stroke-width="2.4"/>
+     <line x1="406" y1="200" x2="456" y2="200" marker-end="url(#ah)" stroke="var(--clay)" stroke-width="2.4"/>
+     <path d="M98 262 C 98 310, 542 310, 542 262" stroke-dasharray="5 5" marker-end="url(#ah)"/>
+    </g>
+    <g fill="currentColor" font-family="Inter, sans-serif" font-size="12" text-anchor="middle">
+     <text x="320" y="340">invite link, sent once by you (Messages, mail)</text>
+     <text x="320" y="44" font-size="13">Only the two Macs hold the key. The relay passes messages and stores boxes it can't open.</text>
+    </g>
+   </svg>
+   <figcaption>Requests go both ways in real time; the package goes one way, locked with a key that never leaves the two Macs.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#invite">Invite and pair</a><a href="#transfer">Bring a session</a><a href="#screens">Screens</a><a href="#package">What travels</a><a href="#security">What the relay sees</a><a href="#data">Tables</a><a href="#plan">Build plan</a>
+</nav>
+
+<section class="band" id="invite">
+ <div class="wrap">
+  <h2>Pairing takes one link and one look</h2>
+  <p class="lead">You invite from the Mac you're at, open the link on the other one, and type the six-digit code the first Mac shows, the way Apple confirms a new device. No accounts, no passwords: each Claude Bridge gets an anonymous device identity from Supabase, and the pair shares a key only the two Macs know.</p>
+  <div class="cols" style="margin-top:20px">
+   <ol class="steps">
+    <li><b>Invite (office Mac)</b><small>Menu bar → Paired Macs → Invite a Mac…. Claude Bridge makes a key pair and a one-use invite that expires in 15 minutes.</small></li>
+    <li><b>Send the link to yourself</b><small><code>https://claudebridge.example/pair#7Hk2….Qm9v…</code> A small page on the Claude Bridge site opens Claude Bridge, or shows how to install it. Everything after # stays in the browser: neither the site nor the relay ever receives the secret that seals the key exchange.</small></li>
+    <li><b>Open it on the home Mac</b><small>Claude Bridge there reads the invite, sends its own public key, and both sides derive the same pair key.</small></li>
+    <li><b>Allow it, then type the code</b><small>The office Mac asks "Allow Home MacBook to pair?". After Allow, it shows a six-digit code worked out from both keys; you type it on the home Mac. A wrong code, three times, burns the invite: a tampered key exchange can't produce the right one.</small></li>
+    <li><b>Done</b><small>The invite is burned. Each Mac lists the other under Paired Macs, with Unpair to revoke at any time.</small></li>
+   </ol>
+   <figure class="dia">
+    <svg viewBox="0 0 520 430" role="img" aria-label="Sequence: office Mac creates an invite on the relay, the home Mac claims it with its public key, both derive the pair key, the office Mac shows a six-digit code that you type on the home Mac, then the invite is burned.">
+     <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+     <g font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="currentColor" text-anchor="middle">
+      <text x="70" y="22">Office Mac</text><text x="260" y="22" fill="var(--clay)">Relay</text><text x="450" y="22">Home Mac</text>
+     </g>
+     <g stroke="currentColor" stroke-dasharray="3 5" opacity=".45"><line x1="70" y1="34" x2="70" y2="420"/><line x1="260" y1="34" x2="260" y2="420"/><line x1="450" y1="34" x2="450" y2="420"/></g>
+     <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a2)">
+      <line x1="72" y1="70" x2="256" y2="70"/>
+      <path d="M72 118 C 220 150, 330 150, 446 118" stroke-dasharray="6 5"/>
+      <line x1="448" y1="186" x2="264" y2="186"/>
+      <line x1="258" y1="222" x2="74" y2="222"/>
+      <line x1="72" y1="330" x2="256" y2="330"/>
+      <line x1="448" y1="356" x2="264" y2="356"/>
+     </g>
+     <g font-family="Inter, sans-serif" font-size="12" fill="currentColor">
+      <text x="80" y="62">create invite: id, office public key, expiry</text>
+      <text x="200" y="164" text-anchor="middle">link with secret (you send it)</text>
+      <text x="440" y="178" text-anchor="end">claim invite: home public key + proof</text>
+      <text x="250" y="214" text-anchor="end">home public key</text>
+      <text x="70" y="262" text-anchor="middle">derive pair key</text>
+      <text x="450" y="262" text-anchor="middle">derive pair key</text>
+      <text x="80" y="290" font-weight="600">Allow → shows 482 913</text>
+      <text x="80" y="322">code matches its keys</text>
+      <text x="440" y="348" text-anchor="end">you type 482 913</text>
+      <text x="260" y="404" text-anchor="middle" fill="var(--clay)" font-weight="600">pair saved, invite burned</text>
+     </g>
+     <g fill="var(--clay)"><circle cx="70" cy="262" r="0"/></g>
+    </svg>
+    <figcaption>The relay stores public keys and the invite id; the secret in the link and the pair key never reach it.</figcaption>
+   </figure>
+  </div>
+ </div>
+</section>
+
+<section class="band mist" id="transfer">
+ <div class="wrap">
+  <h2>Bringing a session is one request and one locked package</h2>
+  <p class="lead">From home you pick a session the office Mac is running. The office Claude Bridge does the rest on its own: nobody needs to be there, but the laptop must be awake and online, as Remote Control already requires.</p>
+  <div class="cols" style="margin-top:20px">
+   <figure class="dia">
+    <svg viewBox="0 0 540 560" role="img" aria-label="Sequence of a transfer: home asks for the session list, picks a session, office waits until it is idle, stops it, packs and encrypts it, uploads to relay storage, home downloads, unlocks, unpacks and opens it, then confirms and the upload is deleted.">
+     <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+     <g font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="currentColor" text-anchor="middle">
+      <text x="70" y="22">Home Mac</text><text x="270" y="22" fill="var(--clay)">Relay</text><text x="470" y="22">Office Mac</text>
+     </g>
+     <g stroke="currentColor" stroke-dasharray="3 5" opacity=".45"><line x1="70" y1="34" x2="70" y2="550"/><line x1="270" y1="34" x2="270" y2="550"/><line x1="470" y1="34" x2="470" y2="550"/></g>
+     <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a3)">
+      <line x1="72" y1="64" x2="266" y2="64"/><line x1="274" y1="64" x2="466" y2="64"/>
+      <line x1="468" y1="100" x2="274" y2="100"/><line x1="266" y1="100" x2="74" y2="100"/>
+      <line x1="72" y1="150" x2="266" y2="150"/><line x1="274" y1="150" x2="466" y2="150"/>
+     </g>
+     <g stroke="var(--clay)" stroke-width="2.4" fill="none" marker-end="url(#a3)">
+      <line x1="468" y1="330" x2="274" y2="330"/>
+      <line x1="266" y1="390" x2="74" y2="390"/>
+     </g>
+     <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a3)">
+      <line x1="72" y1="490" x2="266" y2="490"/><line x1="274" y1="490" x2="466" y2="490"/>
+     </g>
+     <g font-family="Inter, sans-serif" font-size="12" fill="currentColor">
+      <text x="170" y="56" text-anchor="middle">list sessions</text>
+      <text x="370" y="92" text-anchor="middle">sessions, status, sizes</text>
+      <text x="170" y="142" text-anchor="middle">bring "Checkout redesign" (+ options)</text>
+      <g text-anchor="end"><text x="530" y="186">waits until idle</text><text x="530" y="206">stops it</text><text x="530" y="226">packs conversation,</text><text x="530" y="244">git bundle, changes</text><text x="530" y="264">locks with pair key</text><text x="530" y="284">in 4 MB pieces</text></g>
+      <text x="370" y="322" text-anchor="middle" fill="var(--clay)" font-weight="600">upload locked pieces</text>
+      <text x="170" y="382" text-anchor="middle" fill="var(--clay)" font-weight="600">download</text>
+      <g><text x="10" y="420">unlocks, checks</text><text x="10" y="438">unpacks project</text><text x="10" y="456">fixes paths, opens it</text></g>
+      <text x="170" y="482" text-anchor="middle">received</text>
+      <g text-anchor="end"><text x="530" y="520">deletes the upload</text><text x="530" y="538">archives the original</text></g>
+      <text x="270" y="548" text-anchor="middle" class="note">unclaimed uploads expire after 24 h</text>
+     </g>
+    </svg>
+    <figcaption>Live messages are small and go through Supabase Realtime; the package goes through Storage, so a slow connection or a closed lid on either side resumes instead of failing.</figcaption>
+   </figure>
+   <ol class="steps">
+    <li><b>See the other Mac's sessions</b><small>The menu lists the paired Mac's running Code sessions, with their project and whether they're working right now.</small></li>
+    <li><b>Choose what comes along</b><small>Conversation always; the project as a git bundle plus changes; secret files only if you tick them; stop the office copy or keep it.</small></li>
+    <li><b>Office waits, then packs</b><small>Never interrupts a session at work. Packs only what's needed, then locks every piece with the pair key.</small></li>
+    <li><b>Through the relay</b><small>Pieces upload to a private Storage folder for this pair. Each has its own checksum, so a broken download retries just that piece.</small></li>
+    <li><b>Unpacked at home</b><small>Same path if the project exists there (as a new branch), or a folder you pick. Folder paths in the conversation are rewritten to match.</small></li>
+    <li><b>Opens in Claude for Mac</b><small>Through its own resume link, no restart. The office copy is archived when that Claude next closes; the upload is deleted.</small></li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="screens">
+ <div class="wrap">
+  <h2>Every screen, in the order you meet them</h2>
+  <p class="lead">Designed to look and behave like the rest of Claude Bridge: a menu bar app with native windows, plain words, and one clear button per step. The office Mac needs you only once, for pairing; after that it works on its own.</p>
+  <div class="lane"><span><span class="who o">Office Mac</span> the Mac that has the session</span><span><span class="who h">Home Mac</span> the Mac you're sitting at</span></div>
+
+  <h3 style="margin-top:26px">Pair the two Macs (once)</h3>
+  <div class="board">
+
+   <div class="shot"><header><span class="who o">Office Mac</span><b>1 · Paired Macs, empty</b></header>
+    <div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Claude Bridge Settings</span></div>
+     <div class="pane"><div class="side"><div>General</div><div>Account</div><div>Profiles</div><div>Bridge</div><div class="on">Paired Macs</div><div>About</div></div>
+      <div class="mb"><h4>Paired Macs</h4><p class="ms" style="margin:0 0 12px">Pair your Macs to bring a Claude Code session from one to the other, with its conversation and project.</p>
+       <div class="field" style="text-align:center;padding:18px 8px"><div style="display:flex;justify-content:center;gap:4px;color:var(--msub)"><svg viewBox="0 0 24 16" width="26" height="18" aria-hidden="true"><rect x="4" y="1" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1 14h22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><svg viewBox="0 0 24 16" width="26" height="18" aria-hidden="true"><rect x="4" y="1" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1 14h22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div style="font-weight:600;margin-top:4px">No paired Macs yet</div><div class="ms">Invite the other Mac with a link you send yourself.</div></div>
+       <div class="btns"><span class="mbtn def">Invite a Mac…</span></div></div></div></div></div>
+    <p class="why"><b>Where it lives:</b> a new Settings tab, also reachable from the menu. The empty state explains the feature in one sentence and offers the only action.</p></div>
+
+   <div class="shot"><header><span class="who o">Office Mac</span><b>2 · Invite link</b></header>
+    <div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Invite a Mac</span></div>
+     <div class="mb"><h4>Open this link on the other Mac</h4><p class="ms" style="margin:0 0 10px">It works once and expires in 15 minutes. Anyone with it could pair, so send it only to yourself.</p>
+      <div class="field mono">https://claudebridge.example/pair#7Hk2Rq.Qm9vZ2xlLXNlY3JldC1rZXk</div>
+      <div class="btns" style="justify-content:flex-start"><span class="mbtn def">Copy Link</span><span class="mbtn">Send with Messages…</span><span class="mbtn">Mail…</span></div>
+      <div class="sep"></div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="spin"></span><span>Waiting for the other Mac…</span><span class="ms" style="margin-left:auto">14:32 left</span></div>
+      <div class="btns"><span class="mbtn">Cancel Invite</span></div></div></div></div>
+    <p class="why"><b>Why an https link:</b> it opens anywhere, including Mail and Messages previews, and on a Mac without Claude Bridge it shows how to install it first. The secret after <code>#</code> never leaves the browser, so neither the site nor the relay can pair anyone.</p></div>
+
+   <div class="shot"><header><span class="who o">Office Mac</span><b>3 · Allow, then show the code</b></header>
+    <div class="desk sf"><div class="stack2">
+     <div class="mac"><div class="tb"><i></i><i></i><i></i><span>Invite a Mac</span></div>
+      <div class="mb" style="text-align:center"><h4>Allow "Home MacBook" to pair?</h4><p class="ms" style="margin:0 0 4px">It opened your invite link just now.</p>
+       <div class="chk" style="text-align:left"><input type="checkbox" checked aria-label="Allow bringing"><div>Let it bring sessions from this Mac<div class="ms">When you're away. Stopped sessions are archived when Claude next closes here.</div></div></div>
+       <div class="btns" style="justify-content:center"><span class="mbtn">Don't Allow</span><span class="mbtn def">Allow</span></div></div></div>
+     <div class="mac"><div class="tb"><i></i><i></i><i></i><span>Invite a Mac</span></div>
+      <div class="mb" style="text-align:center"><h4>Pairing code</h4><p class="ms" style="margin:0">Enter this code on "Home MacBook".</p>
+       <div style="font:600 34px/1.1 -apple-system,system-ui,sans-serif;letter-spacing:.12em;margin:12px 0 4px">482 913</div>
+       <div class="btns" style="justify-content:center"><span class="mbtn def">Done</span></div></div></div>
+    </div></div>
+    <p class="why"><b>The Apple way:</b> the Mac that already holds your sessions approves first, then shows the code, like a trusted device when you sign in to iCloud in a new browser. The code is worked out from both Macs' keys.</p></div>
+
+   <div class="shot"><header><span class="who h">Home Mac</span><b>4 · Type the code</b></header>
+    <div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Pair with Another Mac</span></div>
+     <div class="mb" style="text-align:center"><h4>Enter the code shown on "Office MacBook"</h4><p class="ms" style="margin:0">Click Allow there first.</p>
+      <div style="display:grid;grid-template-columns:repeat(3,38px) 10px repeat(3,38px);gap:6px;justify-content:center;margin:14px 0">
+       <span class="field" style="height:46px;font:600 24px/32px system-ui;text-align:center">4</span><span class="field" style="height:46px;font:600 24px/32px system-ui;text-align:center">8</span><span class="field" style="height:46px;font:600 24px/32px system-ui;text-align:center">2</span><span></span><span class="field" style="height:46px;font:600 24px/32px system-ui;text-align:center;border-color:#0a7aff;box-shadow:0 0 0 3px rgba(10,122,255,.25)">9</span><span class="field" style="height:46px"></span><span class="field" style="height:46px"></span></div>
+      <div class="chk" style="text-align:left"><span style="min-width:110px">Name this Mac</span><span class="field" style="flex:1">Home MacBook</span></div>
+      <div class="chk" style="text-align:left"><input type="checkbox" checked aria-label="Bring without asking"><div>Bring sessions from it without asking there<div class="ms">Turn off to approve each one on the office Mac.</div></div></div>
+      <p class="ms" style="margin:6px 0 0">Pairs as soon as the sixth digit is right.</p></div></div></div>
+    <p class="why"><b>No Pair button to miss:</b> six boxes that fill as you type and finish on the last digit. Typing the code proves you can see both Macs, and a tampered exchange would produce a different code.</p></div>
+
+   <div class="shot"><header><span class="who h">Home Mac</span><b>5 · Paired</b></header>
+    <div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Claude Bridge Settings</span></div>
+     <div class="pane"><div class="side"><div>General</div><div>Account</div><div>Profiles</div><div>Bridge</div><div class="on">Paired Macs</div><div>About</div></div>
+      <div class="mb"><h4>Paired Macs</h4>
+       <div class="peer"><div class="ico"><svg viewBox="0 0 24 16" width="20" height="14" aria-hidden="true"><rect x="4" y="1" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1 14h22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div style="flex:1"><b>Office MacBook</b><div class="ms"><span style="color:#28a745">●</span> Online · Claude Bridge 0.6.0 · paired today</div>
+        <div class="chk" style="padding-bottom:0"><span class="tog"></span><span>Bring sessions without asking there</span></div>
+        <div class="chk" style="padding-top:4px"><span class="tog x"></span><span>Let it bring sessions from this Mac</span></div></div>
+        <span class="mbtn danger">Unpair</span></div>
+       <div class="btns"><span class="mbtn">Invite a Mac…</span></div></div></div></div></div>
+    <p class="why"><b>Both directions are separate switches,</b> so a home Mac can take from the office without the office being able to take from home. Unpair works from either Mac and takes effect at once.</p></div>
+  </div>
+
+  <h3 style="margin-top:34px">Bring a session home</h3>
+  <div class="board">
+
+   <div class="shot"><header><span class="who h">Home Mac</span><b>6 · The other Mac in the menu</b></header>
+    <div class="desk sf"><div class="menu">
+     <div class="h"><span>Profiles</span></div>
+     <div class="it"><span class="d" style="background:#8e8e93"></span>Default<span class="r ms">Open · 1 running</span></div>
+     <div class="it"><span class="d" style="background:#0a7aff"></span>Personal<span class="r ms">Open · 2 running</span></div>
+     <div class="sepm"></div>
+     <div class="h"><span>Sessions</span><span>Allowed</span></div>
+     <div class="it"><span class="d" style="background:#34c759"></span>Planner<span class="r">☑</span></div>
+     <div class="sepm"></div>
+     <div class="h"><span>Office MacBook</span><span style="color:#28a745">● online</span></div>
+     <div class="it"><span class="d" style="background:#34c759"></span>Checkout redesign<span class="pill">Remote Control</span></div>
+     <div class="it hl"><span class="d" style="background:#fff"></span>Landing page copy<span class="r">Bring Here…</span></div>
+     <div class="it"><span class="d" style="background:#ff9f0a"></span>CRM import<span class="r ms">working</span></div>
+     <div class="it ms">▸ Inactive sessions 18</div>
+     <div class="sepm"></div>
+     <div class="it">Paired Macs…</div><div class="it">Usage…</div><div class="it">Doctor…</div>
+    </div></div>
+    <p class="why"><b>One new group per paired Mac,</b> under your own sessions. Hovering a session shows <b>Bring Here…</b>; a working session can be picked too and comes over as soon as it's idle.</p></div>
+
+   <div class="shot"><header><span class="who h">Home Mac</span><b>7 · Choose what comes along</b></header>
+    <div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Bring Session</span></div>
+     <div class="mb"><h4>Bring "Checkout redesign" here</h4><p class="ms" style="margin:0 0 6px">From Office MacBook · shop-app · 412K tokens of conversation</p>
+      <div class="chk"><input type="checkbox" checked disabled aria-label="Conversation"><div>Conversation, subagents and file checkpoints<div class="ms">Folder paths inside are updated for this Mac.</div></div></div>
+      <div class="chk"><input type="checkbox" checked aria-label="Project"><div style="flex:1">Project: 3 commits ahead, 7 changed files<div class="ms">You have this repo here. It arrives as a new branch, nothing of yours is touched.</div>
+       <div style="display:grid;grid-template-columns:70px minmax(0,1fr);gap:6px;margin-top:6px;align-items:center"><span class="ms">Folder</span><span class="field">~/Projects/shop-app</span><span class="ms">Branch</span><span class="field">from-office/checkout</span></div></div></div>
+      <div class="chk"><input type="checkbox" aria-label="Secrets"><div>2 secret files (.env, .env.local)<div class="ms">Not sent unless ticked.</div></div></div>
+      <div class="chk"><span style="min-width:70px" class="ms">Open in</span><span class="field" style="flex:1">Claude Personal ▾</span></div>
+      <div class="chk"><input type="checkbox" checked aria-label="Stop office copy"><div>Stop it on Office MacBook<div class="ms">Waits until it's idle. Archived there when its Claude next closes.</div></div></div>
+      <div class="sep"></div>
+      <div style="display:flex;justify-content:space-between"><span class="ms">About 2.4 MB · under a minute</span><span class="ms">First reply re-reads 412K tokens, about $3</span></div>
+      <div class="btns"><span class="mbtn">Cancel</span><span class="mbtn def">Bring Here</span></div></div></div></div>
+    <p class="why"><b>Smart defaults:</b> the repo is found if you already have it; the profile picker decides which Claude account continues it here, with the same cross-account warning as a local move when the accounts differ.</p></div>
+
+   <div class="shot"><header><span class="who h">Home Mac</span><b>8 · Progress you can follow</b></header>
+    <div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Bring Session</span></div>
+     <div class="mb"><h4>Bringing "Checkout redesign"</h4>
+      <div class="chk"><span style="color:#28a745">✓</span><span>Office MacBook: waited until idle, then stopped it</span></div>
+      <div class="chk"><span style="color:#28a745">✓</span><span>Packed and locked: 6 pieces</span></div>
+      <div class="chk"><span class="spin"></span><div style="flex:1">Receiving 1.6 MB of 2.4 MB<div class="prog"><span style="width:66%"></span></div></div></div>
+      <div class="chk ms"><span>○</span><span>Unpack project, update paths</span></div>
+      <div class="chk ms"><span>○</span><span>Open in Claude Personal</span></div>
+      <div class="btns"><span class="mbtn">Hide</span><span class="mbtn">Cancel</span></div></div></div></div>
+    <p class="why"><b>Close it and keep working:</b> Hide leaves it running in the menu. A dropped connection resumes from the last whole piece; Cancel puts the office session back as it was.</p></div>
+
+   <div class="shot"><header><span class="who h">Home Mac</span><b>9 · It's here</b></header>
+    <div class="desk sf"><div class="stack2">
+     <div class="noti"><div class="appicon">CB</div><div><b>"Checkout redesign" is here</b>Open in Claude Personal, on branch from-office/checkout.</div></div>
+     <div class="menu"><div class="h"><span>Personal</span><span>Allowed</span></div>
+      <div class="it"><span class="d" style="background:#34c759"></span>Checkout redesign<span class="pill">from Office</span><span class="r">☐</span></div>
+      <div class="it"><span class="d" style="background:#34c759"></span>Planner<span class="r">☑</span></div></div>
+    </div></div>
+    <p class="why"><b>Arrives where you'd look for it:</b> in Claude for Mac's Code sidebar, through its own resume link, and in the menu with a "from Office" badge.</p></div>
+
+   <div class="shot"><header><span class="who o">Office Mac</span><b>10 · What the office shows later</b></header>
+    <div class="desk sf"><div class="stack2">
+     <div class="noti"><div class="appicon">CB</div><div><b>"Checkout redesign" moved to Home MacBook</b>Stopped here. It leaves Claude's sidebar when Claude next closes.</div></div>
+     <div class="menu"><div class="h"><span>Default</span><span>Allowed</span></div>
+      <div class="it ms"><span class="d" style="border:1px solid #8e8e93"></span>Checkout redesign<span class="pill">at Home MacBook</span></div>
+      <div class="it"><span class="d" style="background:#34c759"></span>CRM import<span class="r">☐</span></div></div>
+    </div></div>
+    <p class="why"><b>No surprises back at the office:</b> a notification and a badge say where the session went, so nobody keeps typing into the old copy.</p></div>
+
+   <div class="shot"><header><span class="who o">Office Mac</span><b>11 · Approval mode (optional)</b></header>
+    <div class="desk sf"><div class="stack2">
+     <div class="noti" style="flex-wrap:wrap"><div class="appicon">CB</div><div style="flex:1"><b>Home MacBook wants "Checkout redesign"</b>With its project and conversation. Stop it here and send it?</div>
+      <div style="display:flex;gap:6px;width:100%;justify-content:flex-end"><span class="mbtn" style="font-size:12px">Not Now</span><span class="mbtn def" style="font-size:12px">Send</span></div></div>
+    </div></div>
+    <p class="why"><b>For shared or work Macs:</b> with "without asking" off, each request waits for a click on the office Mac, and the home Mac shows "Waiting for approval on Office MacBook".</p></div>
+  </div>
+
+  <h3 style="margin-top:34px">When something's in the way</h3>
+  <div class="errs">
+   <div class="shot"><div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Bring Session</span></div><div class="mb"><h4>Office MacBook is offline</h4><p class="ms" style="margin:0">Last seen 18:40. It needs to be awake with Claude Bridge running.</p><div class="btns"><span class="mbtn">Cancel</span><span class="mbtn def">Bring When It's Back</span></div></div></div></div>
+    <p class="why">The request waits on the relay; you get a notification when it's done.</p></div>
+   <div class="shot"><div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Bring Session</span></div><div class="mb"><h4>"CRM import" is working</h4><p class="ms" style="margin:0">Claude is in the middle of a reply. It's never cut off.</p><div class="btns"><span class="mbtn">Cancel</span><span class="mbtn def">Bring When It's Idle</span></div></div></div></div>
+    <p class="why">Same as a local move: busy sessions are never stopped.</p></div>
+   <div class="shot"><div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Pair with Another Mac</span></div><div class="mb"><h4>This invite has expired</h4><p class="ms" style="margin:0">Invites work for 15 minutes and only once. Make a new one on the other Mac.</p><div class="btns"><span class="mbtn def">OK</span></div></div></div></div>
+    <p class="why">Also shown for a link that was already used.</p></div>
+   <div class="shot"><div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Pair with Another Mac</span></div><div class="mb"><h4>Wrong code</h4><p class="ms" style="margin:0">That's not the code on "Office MacBook". 2 tries left; after that the invite stops working and nothing is saved on either Mac.</p><div class="btns"><span class="mbtn def">OK</span></div></div></div></div>
+    <p class="why">Three wrong codes burn the invite: start again from a fresh link.</p></div>
+   <div class="shot"><div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Bring Session</span></div><div class="mb"><h4>Different Claude accounts</h4><p class="ms" style="margin:0">On Office MacBook it ran in your work account; Claude Personal here uses another one. The conversation and its code will be read by that account and its organization.</p><div class="chk"><input type="checkbox" aria-label="Confirm"><span>The owner of this work allows it</span></div><div class="btns"><span class="mbtn">Pick Another Profile</span><span class="mbtn def off">Bring Here</span></div></div></div></div>
+    <p class="why">The same confirmation as moving between profiles on one Mac.</p></div>
+   <div class="shot"><div class="desk sf"><div class="mac"><div class="tb"><i></i><i></i><i></i><span>Bring Session</span></div><div class="mb"><h4>Your folder has changes on that branch</h4><p class="ms" style="margin:0">~/Projects/shop-app already has from-office/checkout with work of yours.</p><div class="btns"><span class="mbtn">Cancel</span><span class="mbtn def">Use from-office/checkout-2</span></div></div></div></div>
+    <p class="why">Your work is never overwritten; a new branch name is offered instead.</p></div>
+  </div>
+  <p class="note" style="margin-top:12px">Names, words, sizes and costs in these screens are examples.</p>
+ </div>
+</section>
+
+<section class="band mist" id="package">
+ <div class="wrap">
+  <h2>A typical package is a few megabytes, not the whole folder</h2>
+  <p class="lead">Git already has the history on both sides, so only what's new travels. Example sizes for a mid-size web project.</p>
+  <div class="pk" id="pk" style="margin-top:18px"></div>
+  <p class="note" style="margin-top:10px">Sample figures. A folder that isn't a git repo travels as a compressed copy without node_modules, build output, caches and virtual environments, with its size shown before you confirm.</p>
+ </div>
+</section>
+
+<section class="band" id="security">
+ <div class="wrap">
+  <h2>The relay carries boxes it can't open</h2>
+  <p class="lead">Supabase moves and stores data for the two Macs, but the key that locks it is made on the Macs and stays there. A leak of the relay's data gives away sizes and times, not code or conversations.</p>
+  <div class="see" style="margin-top:18px">
+   <div><h3>The relay can see</h3><ul><li>Two anonymous device ids are paired</li><li>When a request was made and its size</li><li>Locked pieces, for up to 24 hours</li><li>Public keys</li></ul></div>
+   <div><h3>The relay never sees</h3><ul><li>Conversations, code, file names, paths</li><li>The pair key or the secret in the invite link</li><li>Your Claude sign-in or tokens</li><li>Session titles (they travel locked too)</li></ul></div>
+   <div><h3>You stay in control</h3><ul><li>Invites work once and expire in 15 minutes</li><li>A six-digit code, shown on one Mac and typed on the other, catches a tampered pairing</li><li>Unpair on either Mac revokes at once</li><li>Secret files travel only when ticked</li><li>Optional: approve each transfer on the other Mac</li></ul></div>
+  </div>
+  <p class="note" style="margin-top:14px">Cryptography: X25519 key agreement, HKDF-SHA256 to derive the pair key, AES-256-GCM per 4 MB piece with its index as associated data; all from Apple CryptoKit, nothing custom.</p>
+ </div>
+</section>
+
+<section class="band mist" id="data">
+ <div class="wrap">
+  <h2>Four small tables and one private bucket</h2>
+  <p class="lead">Added next to the existing <code>devices</code> table. Row-level security lets a device read only rows of the pairs it belongs to.</p>
+  <div class="scroll" style="margin-top:16px">
+   <table class="stack">
+    <thead><tr><th>Table</th><th>Holds</th><th>Who can read</th><th>Kept</th></tr></thead>
+    <tbody id="tables"></tbody>
+   </table>
+  </div>
+  <div style="margin-top:18px">
+   <div class="row"><b>Row-level security, the core rule</b><button class="sp btn" id="copy" type="button">Copy</button></div>
+<pre id="sql">create policy "pair members only" on transfers
+  for all using (
+    exists (select 1 from pairs p
+            where p.id = transfers.pair_id
+              and auth.uid() in (p.device_a, p.device_b)
+              and p.revoked_at is null));</pre>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="plan">
+ <div class="wrap">
+  <h2>Built in four steps, each one useful on its own</h2>
+  <div class="phases" style="margin-top:18px">
+   <div><b>1 · Pairing</b><p>Anonymous device sign-in, invite links, four-word check, Paired Macs in Settings with Unpair.</p></div>
+   <div><b>2 · See the other Mac</b><p>Realtime channel per pair; the menu lists the paired Mac's sessions and whether it's online.</p></div>
+   <div><b>3 · Bring here</b><p>Pack, lock, upload, download, unpack, path rewrite, open with the resume link; office stops and archives.</p></div>
+   <div><b>4 · Polish</b><p>Folders without git, resume of interrupted transfers, approve-on-the-other-Mac mode, Doctor checks for the relay.</p></div>
+  </div>
+  <h3 style="margin-top:28px">Still to decide</h3>
+  <ul>
+   <li>Which domain hosts the small pairing page (any static host will do; the page only hands the link to Claude Bridge). Later, with a Developer ID, the same link can open Claude Bridge directly as a Universal Link.</li>
+   <li>Whether the office copy is archived (the default here) or deleted after a successful transfer.</li>
+   <li>What happens when both Macs use different Claude accounts: the same warning as moving between profiles, or blocked.</li>
+  </ul>
+ </div>
+</section>
+
+<script>
+{
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const pk=[["Conversation and subagents",1.6],["File checkpoints",0.5],["Git bundle (3 new commits)",0.2],["Uncommitted changes and new files",0.1],["Secret files (if ticked)",0.002],["node_modules, build, caches (never sent)",0]];
+ const max=Math.max(...pk.map(r=>r[1]));
+ document.getElementById('pk').innerHTML=pk.map(([n,v])=>`<div class="r"><span>${esc(n)}</span><div class="t"><span style="width:${v?Math.max(2,v/max*100):0}%"></span></div><span class="v">${v?(v<0.01?'2 KB':v.toFixed(1)+' MB'):'0'}</span></div>`).join('');
+ const tables=[["pairs","The two device ids, both public keys, revoked time","The two devices","Until unpaired"],["invites","Invite id, inviter's public key, expiry, used time","Inviter; claimer with the secret's proof","15 minutes"],["transfers","Request, status, piece count and sizes, all details locked","The two devices","7 days, then deleted"],["presence","Online flag and last seen per device (Realtime)","The paired device","Live only"],["storage: transfers/","Locked pieces, one folder per transfer","The two devices","24 hours, or once received"]];
+ document.getElementById('tables').innerHTML=tables.map(r=>'<tr>'+r.map((c,i)=>`<td>${i==0?'<code>'+esc(c)+'</code>':esc(c)}</td>`).join('')+'</tr>').join('');
+ const b=document.getElementById('copy');
+ b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById('sql').textContent);b.textContent='Copied'}catch{b.textContent='Select and copy'}});
+}
+</script>
+</body>
+</html>
