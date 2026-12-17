@@ -25,9 +25,9 @@ swift test
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(( $(git rev-list --count HEAD) + 1 ))" Resources/Info.plist
 scripts/build-app.sh
 
-ZIP="build/Claude-Bridge-$VERSION.zip"
+ZIP="build.noindex/Claude-Bridge-$VERSION.zip"
 rm -f "$ZIP" "$ZIP.sig"
-ditto -c -k --keepParent "build/Claude Bridge.app" "$ZIP"
+ditto -c -k --keepParent "build.noindex/Claude Bridge.app" "$ZIP"
 swift scripts/release-key.swift sign "$ZIP" > "$ZIP.sig"
 
 git add Resources/Info.plist

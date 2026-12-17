@@ -20,7 +20,7 @@ Requires macOS 14 or later and Xcode (or the Swift toolchain).
 scripts/build-app.sh --install
 ```
 
-This builds `build/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applications` and opens it. After that, the app updates itself (see [Updates](#updates)). The icon appears in the menu bar; there is no Dock icon. Turn on **Settings → General → Open Claude Bridge at login** to keep it running.
+This builds `build.noindex/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applications` and opens it. After that, the app updates itself (see [Updates](#updates)). The icon appears in the menu bar; there is no Dock icon. Turn on **Settings → General → Open Claude Bridge at login** to keep it running.
 
 ## Profiles
 
