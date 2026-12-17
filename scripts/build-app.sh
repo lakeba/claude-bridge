@@ -11,8 +11,9 @@ APP="build.noindex/Claude Bridge.app"
 # (A single multi-arch `swift build` fails on Xcode 16 with "duplicate output file".)
 BINS=()
 for ARCH in arm64 x86_64; do
-  swift build -c release --product ClaudeBridge --arch "$ARCH"
-  BINS+=("$(swift build -c release --product ClaudeBridge --arch "$ARCH" --show-bin-path)/ClaudeBridge")
+  # A separate build folder per architecture: some toolchains put every --arch build in one place.
+  swift build -c release --product ClaudeBridge --arch "$ARCH" --scratch-path ".build/arch-$ARCH"
+  BINS+=("$(swift build -c release --product ClaudeBridge --arch "$ARCH" --scratch-path ".build/arch-$ARCH" --show-bin-path)/ClaudeBridge")
 done
 BIN="build.noindex/ClaudeBridge-universal"
 mkdir -p build.noindex
