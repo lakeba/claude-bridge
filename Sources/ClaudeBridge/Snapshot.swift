@@ -24,6 +24,13 @@ enum Snapshot {
         Doctor.gatherLocalFacts(into: &facts)
         model.doctorChecks = Doctor.run(facts)
         model.doctorCheckedAt = Date()
+        let t0 = Date()
+        let dirs = model.usageProfiles.compactMap { p in p.code.map { (p.id, $0.configDir) } }
+        let byDir = model.usageScanner.scan(configDirs: dirs.map(\.1))
+        for (id, dir) in dirs { model.usage[id] = byDir[dir] ?? [] }
+        model.usageUpdatedAt = Date()
+        model.lastUsageScan = Date()
+        print("usage scan: \(String(format: "%.1f", Date().timeIntervalSince(t0))) s, \(model.usage.values.map(\.count).reduce(0, +)) replies")
         let views: [(String, AnyView)] = [
             ("menu", AnyView(MenuView(model: model))),
             ("settings-general", AnyView(GeneralTab(model: model).frame(width: 620, height: 440))),
@@ -34,6 +41,7 @@ enum Snapshot {
             ("new-profile", AnyView(NewProfileView(model: model))),
             ("messages", AnyView(MessagesView(model: model))),
             ("doctor", AnyView(DoctorView(model: model))),
+            ("usage", AnyView(UsageView(model: model).frame(width: 640, height: 900))),
         ]
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         // The menu bar icon, on a light and a dark strip.

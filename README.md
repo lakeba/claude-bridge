@@ -131,6 +131,7 @@ You stay in charge: sessions only talk if **you** tick them as allowed, and Clau
 | 🛟 **Right account, always** | A profile opened the wrong way is reopened on the right account automatically; two profiles signed in to the same account trigger a warning. |
 | 🔄 **Always current** | Each profile's copy of Claude is kept up to date, and Claude Bridge updates itself, checking every update's signature. |
 | 🔒 **Safe by default** | Per-account allow lists, rate limits, loop protection, a version guard, and logs that record who talked to whom, never what was said. |
+| 📊 **Usage** | What Claude Code used in each account, by day, project and model, priced at API rates, with weekly budgets that notify you and a CSV export. |
 | 🩺 **Doctor** | One window checks Claude, every profile, the bridge and updates, fixes the common problems with one click, and copies a report for an issue. |
 | 🤝 **claude-multiprofile compatible** | Shares its files with [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile): profiles made in either tool work in both. |
 

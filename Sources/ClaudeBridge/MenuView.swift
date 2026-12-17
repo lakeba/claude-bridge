@@ -120,6 +120,7 @@ struct MenuView: View {
                 ProfileRow(profile: p, account: model.accounts[p.id], photo: model.photos[p.id], status: model.statuses[p.id] ?? ProfileStatus(),
                            hasDesktop: model.claudeAppInstalled, hasCode: model.claudeCLIInstalled,
                            sessions: model.snapshot.sessions.filter { $0.accountID == p.sessionsDir }.count,
+                           todayCost: model.cost(of: p, in: .today),
                            openDesktop: { model.openDesktop(p) },
                            openTerminal: { model.openTerminal(p) })
                     .padding(.horizontal, 10)
@@ -311,6 +312,7 @@ struct MenuView: View {
             }
             MenuItem("Settings…", shortcut: "⌘,") { openSettings(); activateApp() }
                 .keyboardShortcut(",", modifiers: .command)
+            MenuItem("Usage…") { openWindow(id: "usage"); activateApp() }
             MenuItem(model.doctorIssues > 0 ? "Doctor… (\(model.doctorIssues) to look at)" : "Doctor…") {
                 openWindow(id: "doctor"); activateApp()
             }
@@ -338,6 +340,7 @@ struct ProfileRow: View {
     var hasDesktop = true
     var hasCode = true
     let sessions: Int
+    var todayCost: Double? = nil
     let openDesktop: () -> Void
     let openTerminal: () -> Void
 
@@ -381,6 +384,7 @@ struct ProfileRow: View {
             parts.append(status.desktopRunning ? (status.desktopSignedIn ? "Desktop open" : "Desktop open, not signed in") : "Desktop")
         }
         if profile.code != nil && hasCode { parts.append(sessions == 1 ? "1 Code session" : "\(sessions) Code sessions") }
+        if let c = todayCost, c >= 0.01 { parts.append("\(UsageFormat.dollars(c)) today") }
         return parts.joined(separator: " · ")
     }
 }

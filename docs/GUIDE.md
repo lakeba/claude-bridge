@@ -98,6 +98,16 @@ It never reads the `.key` files or any token, and it removes its entries when it
 - **Log.** `~/Library/Logs/ClaudeBridge/bridge.log` records metadata only. Message text is logged only if you turn that on.
 - **Messages are not consent.** Claude Code never treats a cross-session message as the user's approval. Still, consider `crossSessionInbound: "hold"` in the settings of accounts whose sessions run in bypass or auto mode.
 
+## Usage
+
+Menu bar → **Usage…** shows what Claude Code used in each account: today, the last 7 days or the last 30, as a daily chart by account, then per account the tokens (input, output, cache writes, cache reads), the projects and the models that used them. Each profile row in the menu also shows today's figure.
+
+- **Where it comes from.** Claude Code keeps a history of every session in `<account folder>/projects`. Claude Bridge reads only the usage numbers, model, time, project folder name and session id from it; message text is never read into the app or stored. The first read of a large history takes a few seconds in the background; after that only new lines are read, and the totals are cached in `~/Library/Caches/ClaudeBridge/usage.json`.
+- **What the dollars mean.** Every figure is the same tokens priced at the public Claude API rates (cache writes at 1.25× or 2× input, fast mode at 2×). An API account pays about that. A Pro or Max plan pays its plan price instead, so read it as the value you got from the plan.
+- **What isn't counted.** Claude for Mac chats aren't stored on the Mac, so only Claude Code (terminal and the Code tab) is counted. Your plan's remaining limits come only from Anthropic's servers, through your sign-in, which Claude Bridge never reads.
+- **Weekly budgets.** Set an estimated dollar budget per account; the week runs Monday to Sunday, and a notification arrives at 80% and at 100%.
+- **Export.** The ••• menu saves the last 30 days as CSV: one line per day, account, project and model.
+
 ## Doctor
 
 Menu bar → **Doctor…** checks the whole setup and shows each result as ✓ fine, ⓘ for your information, ⚠︎ worth a look, or ✗ needs fixing:

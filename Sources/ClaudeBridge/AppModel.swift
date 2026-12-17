@@ -31,6 +31,12 @@ final class AppModel {
     var doctorChecks: [Doctor.Check] = []
     var doctorRunning = false
     var doctorCheckedAt: Date?
+    /// Claude Code usage per profile id (see UsageView.swift).
+    var usage: [String: [UsageRecord]] = [:]
+    var usageLoading = false
+    var usageUpdatedAt: Date?
+    @ObservationIgnored let usageScanner = UsageScanner()
+    @ObservationIgnored var lastUsageScan = Date.distantPast
 
     @ObservationIgnored private var service: BridgeService!
     @ObservationIgnored private var timer: Timer?
@@ -62,8 +68,15 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(20))
             self?.runDoctor()
         }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            self?.refreshUsage()
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refreshProfiles() }
+            Task { @MainActor in
+                self?.refreshProfiles()
+                if let self, Date().timeIntervalSince(self.lastUsageScan) > 300 { self.refreshUsage() }
+            }
         }
         Task { [weak self] in
             let cli = await Task.detached { ProfileManager.multiprofileCLI() }.value
@@ -301,7 +314,7 @@ final class AppModel {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    private func notify(title: String, body: String) {
+    func notify(title: String, body: String) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = String(body.prefix(300))
