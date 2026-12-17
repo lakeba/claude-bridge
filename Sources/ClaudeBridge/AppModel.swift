@@ -36,6 +36,8 @@ final class AppModel {
     var usageLoading = false
     /// Code sessions each profile's Claude for Mac lists, running or not (profile id → newest first).
     var sidebarSessions: [String: [SessionMover.AppSession]] = [:]
+    /// Set before opening the Clean Up Sessions window, to preselect a profile.
+    var cleanupProfile: String?
     /// Set before opening the Move Session window, to preselect a session.
     var moveRequest: MoveRequest?
     var usageUpdatedAt: Date?

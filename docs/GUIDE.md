@@ -131,6 +131,19 @@ What happens on disk: the conversation's history file (and its subagents) is cop
 
 What carries over: the conversation, its files and tool results. What doesn't: the old account's tools and connectors, and Claude's earlier private reasoning (current models tie it to the account that produced it).
 
+## Cleaning up sessions
+
+Every run of a scheduled task is a new Code session, so a Claude for Mac sidebar fills up. Menu bar → **Clean Up Sessions…** (Doctor suggests it when a Claude lists 50 or more) sorts each Claude's Code sessions into:
+
+- **Broken entries**: their history is gone, so they can't be opened.
+- **Empty sessions**: started but never used, older than an hour.
+- **Old scheduled-task runs**: every run except each task's latest.
+- **Sessions not used lately**: not opened for 30 days (adjustable).
+
+Running, starred and allowed sessions are never touched. **Show** lists what each group holds. Then choose **Archive** (default: they stay in Claude's archive, so you can get them back) or **Delete** (entries and history go to the Trash), and when: **when that Claude next closes** (default, nothing is interrupted) or **now**, which restarts it and refuses while one of its sessions is working. Claude for Mac only accepts these changes while it's closed.
+
+Scheduled-task runs are also left out of the menu's session list and the Move window.
+
 ## Doctor
 
 Menu bar → **Doctor…** checks the whole setup and shows each result as ✓ fine, ⓘ for your information, ⚠︎ worth a look, or ✗ needs fixing:

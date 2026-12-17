@@ -360,6 +360,7 @@ struct MenuView: View {
             MenuItem("Settings…", shortcut: "⌘,") { openSettings(); activateApp() }
                 .keyboardShortcut(",", modifiers: .command)
             MenuItem("Usage…") { openWindow(id: "usage"); activateApp() }
+            MenuItem("Clean Up Sessions…") { openWindow(id: "cleanup"); activateApp() }
             MenuItem(model.doctorIssues > 0 ? "Doctor… (\(model.doctorIssues) to look at)" : "Doctor…") {
                 openWindow(id: "doctor"); activateApp()
             }

@@ -17,6 +17,10 @@ extension AppModel {
         f.sessionsNamedLikeBridge = snapshot.sessions.filter { $0.name == config.bridgeName }.map { label(for: $0.accountID) }
         f.usesSparkle = updater.usesSparkle
         let running = instances.compactMap { i in i.profileID.map { ($0, i.pid) } }
+        for p in profiles where p.desktop != nil && p.code != nil {
+            let plan = cleanupPlan(for: p, options: .init())
+            f.sidebarCounts[p.id] = (SessionMover.appSessions(of: p).count, plan.total)
+        }
         Task {
             let checks = await Task.detached { () -> [Doctor.Check] in
                 var facts = f
@@ -43,6 +47,7 @@ extension AppModel {
         case .installClaude: NSWorkspace.shared.open(URL(string: "https://claude.ai/download")!)
         case .installGH: NSWorkspace.shared.open(URL(string: "https://cli.github.com")!)
         case .revealLog: NSWorkspace.shared.open(logFileURL)
+        case .cleanUp: return   // DoctorView opens the window
         case .restartDesktop(let id):
             guard let p = profiles.first(where: { $0.id == id }) else { break }
             if let busy = liveSessions(of: p).first(where: { $0.status == "busy" }) {
@@ -62,6 +67,7 @@ extension AppModel {
 
 struct DoctorView: View {
     @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
     @State private var copied = false
 
     private var areas: [(String, [Doctor.Check])] {
@@ -84,7 +90,12 @@ struct DoctorView: View {
                 Form {
                     ForEach(areas, id: \.0) { area, checks in
                         Section(area) {
-                            ForEach(checks) { CheckRow(check: $0) { model.apply($0) } }
+                            ForEach(checks) { CheckRow(check: $0) { fix in
+                                if case .cleanUp(let id) = fix {
+                                    model.cleanupProfile = id
+                                    openWindow(id: "cleanup"); activateApp()
+                                } else { model.apply(fix) }
+                            } }
                         }
                     }
                 }

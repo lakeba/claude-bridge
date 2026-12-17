@@ -18,6 +18,7 @@ public enum Doctor {
         case installGH
         case revealLog
         case restartDesktop(profile: String)
+        case cleanUp(profile: String)
     }
 
     public struct Check: Identifiable, Hashable, Sendable {
@@ -56,6 +57,8 @@ public enum Doctor {
         public var ghSignedIn = false
         /// For each profile whose Claude for Mac runs: the Claude Code folder its process was given (nil: none).
         public var runningConfigDirs: [String: String?] = [:]
+        /// How many Code sessions each profile's Claude for Mac lists, and how many could be tidied away.
+        public var sidebarCounts: [String: (listed: Int, removable: Int)] = [:]
         public init() {}
     }
 
@@ -80,6 +83,11 @@ public enum Doctor {
         if f.registryCorrupt {
             out.append(.init(id: "registry", area: "Profiles", level: .problem, title: "The profile list can't be read",
                              detail: "\(ProfileManager.tildify(ProfileRegistry.path)) isn't valid JSON. Claude Bridge won't change it until it's fixed."))
+        }
+        if let d = f.profiles.first(where: \.isDefault), let c = f.sidebarCounts[d.id], c.listed >= 50, c.removable >= 10 {
+            out.append(.init(id: "default-tidy", area: "Profile · Default", level: .info, title: "\(c.listed) Code sessions in its sidebar",
+                             detail: "\(c.removable) are empty, broken, old scheduled-task runs or unused for a month.",
+                             fix: .cleanUp(profile: d.id), fixLabel: "Clean Up…"))
         }
         if let d = f.profiles.first(where: \.isDefault), let observed = f.runningConfigDirs[d.id], observed != nil {
             out.append(.init(id: "default-env", area: "Profile · Default", level: .problem, title: "The Default Claude runs Code sessions in another account",
@@ -119,6 +127,11 @@ public enum Doctor {
                     out.append(.init(id: "\(p.id)-env", area: area, level: .problem, title: "Its Claude runs Code sessions in the wrong account",
                                      detail: "It was started with \(observed.map(ProfileManager.tildify) ?? "no profile folder") instead of \(expectedConfigDir(p).map(ProfileManager.tildify) ?? "the default"), so new Code sessions go to another account. Restart it once nothing is running.",
                                      fix: .restartDesktop(profile: p.id), fixLabel: "Restart"))
+                }
+                if let c = f.sidebarCounts[p.id], c.listed >= 50, c.removable >= 10 {
+                    out.append(.init(id: "\(p.id)-tidy", area: area, level: .info, title: "\(c.listed) Code sessions in its sidebar",
+                                     detail: "\(c.removable) are empty, broken, old scheduled-task runs or unused for a month.",
+                                     fix: .cleanUp(profile: p.id), fixLabel: "Clean Up…"))
                 }
                 if s.openOnWrongAccount {
                     out.append(.init(id: "\(p.id)-wrong", area: area, level: .warning, title: "Open on the wrong account",
