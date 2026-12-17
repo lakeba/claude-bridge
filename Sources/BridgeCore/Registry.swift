@@ -15,6 +15,9 @@ public struct SessionRecord: Hashable, Identifiable, Sendable {
     public var hasRequiredFields = true
     /// Claude Code's id for the conversation (the name of its history file).
     public var sessionId: String?
+    /// Where the session works, and how it was started (cli, claude-desktop, …).
+    public var cwd: String?
+    public var entrypoint: String?
 
     public var id: String { "\(accountID)#\(pid)" }
 
@@ -71,6 +74,8 @@ public enum Registry {
                 kind: obj["kind"] as? String))
             out[out.count - 1].hasRequiredFields = requiredKeys.allSatisfy { obj[$0] != nil }
             out[out.count - 1].sessionId = obj["sessionId"] as? String
+            out[out.count - 1].cwd = obj["cwd"] as? String
+            out[out.count - 1].entrypoint = obj["entrypoint"] as? String
         }
         return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }

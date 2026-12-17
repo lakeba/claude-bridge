@@ -10,6 +10,7 @@ struct SettingsView: View {
             AccountTab(model: model).tabItem { Label("Account", systemImage: "person.crop.circle") }
             ProfilesTab(model: model).tabItem { Label("Profiles", systemImage: "person.2") }
             BridgeTab(model: model).tabItem { Label("Bridge", systemImage: "point.3.connected.trianglepath.dotted") }
+            NotificationsTab(model: model).tabItem { Label("Notifications", systemImage: "bell.badge") }
             PairedMacsTab(model: model).tabItem { Label("Paired Macs", systemImage: "laptopcomputer.and.arrow.down") }
             AboutTab(model: model).tabItem { Label("About", systemImage: "info.circle") }
         }

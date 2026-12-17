@@ -25,6 +25,9 @@ final class AppModel {
     var claudeInstalled: Bool { claudeAppInstalled || claudeCLIInstalled }
     let updater = Updater()
     let relay = RelayService()
+    @ObservationIgnored var sessionWatcher = SessionWatcher()
+    @ObservationIgnored let notificationRouter = NotificationRouter()
+    @ObservationIgnored private var watchTimer: Timer?
     let account = AccountService()
     /// Replies already seen in the Messages window.
     var readInboxCount = 0
@@ -58,6 +61,11 @@ final class AppModel {
         }
         relay.model = self
         guard startBridge else { return }
+        notificationRouter.model = self
+        UNUserNotificationCenter.current().delegate = notificationRouter
+        watchTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.watchSessions() }
+        }
         service.start()
         if relay.isConfigured && !relay.paired.isEmpty { relay.start() }
         updater.beforeInstall = { [weak self] in self?.shutdown() }

@@ -131,6 +131,15 @@ What happens on disk: the conversation's history file (and its subagents) is cop
 
 What carries over: the conversation, its files and tool results. What doesn't: the old account's tools and connectors, and Claude's earlier private reasoning (current models tie it to the account that produced it).
 
+## Session notifications
+
+Claude for Mac's own notifications can't tell its copies apart: every profile's Claude shares one app id, so macOS opens whichever it picks when you click. Claude Bridge sends its own instead (Settings → Notifications):
+
+- **Finished**: a session worked at least 30 seconds and is now idle.
+- **Needs your answer**: Claude Code reports it's waiting on you (shown only if it does).
+
+Each names the session, its profile and project, and a click opens that session in its own Claude through the app's resume link (Terminal sessions bring Terminal forward). It stays quiet while that Claude is in front, for scheduled-task runs, and for profiles you turn off. Turn off Claude's own notifications in System Settings → Notifications → Claude, or you'll get both.
+
 ## Cleaning up sessions
 
 Every run of a scheduled task is a new Code session, so a Claude for Mac sidebar fills up. Menu bar → **Clean Up Sessions…** (Doctor suggests it when a Claude lists 50 or more) sorts each Claude's Code sessions into:
