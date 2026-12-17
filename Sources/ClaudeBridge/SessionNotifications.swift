@@ -44,7 +44,7 @@ extension AppModel {
         c.body = parts.joined(separator: " · ")
         c.sound = .default
         c.threadIdentifier = p.id
-        c.userInfo = ["profile": p.id, "session": s.sessionId ?? "", "entrypoint": s.entrypoint ?? ""]
+        c.userInfo = ["profile": p.id, "session": s.sessionId ?? "", "entrypoint": s.entrypoint ?? "", "pid": Int(s.pid)]
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 
@@ -52,8 +52,14 @@ extension AppModel {
     func openFromNotification(_ info: [AnyHashable: Any]) {
         guard let pid = info["profile"] as? String, let p = profiles.first(where: { $0.id == pid }) else { return }
         let session = info["session"] as? String ?? ""
-        if info["entrypoint"] as? String == "cli" {
-            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
+        if info["entrypoint"] as? String != "claude-desktop" {
+            // A terminal or editor session: bring forward the app it runs in.
+            if let sp = info["pid"] as? Int, let host = Registry.hostApp(of: Int32(sp)),
+               let app = NSRunningApplication(processIdentifier: host.pid) {
+                app.activate(options: [.activateAllWindows])
+            } else {
+                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
+            }
             return
         }
         if let inst = instances.first(where: { $0.profileID == pid }) {

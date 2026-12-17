@@ -51,6 +51,25 @@ public enum Registry {
         return (String(cString: buf) as NSString).lastPathComponent == "ClaudeBridge"
     }
 
+    /// The app a process runs inside (Terminal, iTerm, VS Code, Claude…): its pid, found by
+    /// following parent processes up to the first one whose program sits in an .app bundle.
+    public static func hostApp(of pid: Int32) -> (pid: Int32, path: String)? {
+        var p = pid
+        for _ in 0..<12 {
+            var info = proc_bsdinfo()
+            guard proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
+            let parent = Int32(info.pbi_ppid)
+            guard parent > 1 else { return nil }
+            var buf = [CChar](repeating: 0, count: 4096)
+            if proc_pidpath(parent, &buf, UInt32(buf.count)) > 0 {
+                let path = String(cString: buf)
+                if let r = path.range(of: ".app/Contents/MacOS/") { return (parent, String(path[..<r.lowerBound]) + ".app") }
+            }
+            p = parent
+        }
+        return nil
+    }
+
     /// Live sessions with an inbox socket in one account, excluding the bridge's own pid.
     public static func scan(_ account: AccountConfig, excludingPID ownPID: Int32) -> [SessionRecord] {
         let dir = account.sessionsDir
