@@ -70,6 +70,12 @@ public enum Registry {
         return nil
     }
 
+    /// The terminal device a process writes to, such as /dev/ttys012 (nil when it has none).
+    public static func tty(of pid: Int32) -> String? {
+        let t = ProfileManager.run("/bin/ps", ["-o", "tty=", "-p", "\(pid)"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty || t.hasPrefix("?") ? nil : "/dev/" + t
+    }
+
     /// Live sessions with an inbox socket in one account, excluding the bridge's own pid.
     public static func scan(_ account: AccountConfig, excludingPID ownPID: Int32) -> [SessionRecord] {
         let dir = account.sessionsDir

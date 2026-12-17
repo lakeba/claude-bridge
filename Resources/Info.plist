@@ -37,6 +37,8 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Claude Bridge brings the Terminal or iTerm window of a session forward when you click its notification.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Giuseppe Porcelli. MIT License.</string>
 	<key>SUFeedURL</key>

@@ -58,6 +58,52 @@ extension AppModel {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 
+    /// Brings the Terminal or iTerm tab using `tty` to the front (macOS asks once to allow it).
+    static func selectTab(tty: String, in bundleID: String) -> Bool {
+        let script: String
+        switch bundleID {
+        case "com.apple.Terminal":
+            script = """
+            tell application "Terminal"
+              repeat with w in windows
+                repeat with t in tabs of w
+                  if tty of t is "\(tty)" then
+                    set selected of t to true
+                    set index of w to 1
+                    activate
+                    return true
+                  end if
+                end repeat
+              end repeat
+            end tell
+            return false
+            """
+        case "com.googlecode.iterm2":
+            script = """
+            tell application "iTerm2"
+              repeat with w in windows
+                repeat with t in tabs of w
+                  repeat with s in sessions of t
+                    if tty of s is "\(tty)" then
+                      select w
+                      tell t to select
+                      tell s to select
+                      activate
+                      return true
+                    end if
+                  end repeat
+                end repeat
+              end repeat
+            end tell
+            return false
+            """
+        default:
+            return false
+        }
+        var error: NSDictionary?
+        return NSAppleScript(source: script)?.executeAndReturnError(&error).booleanValue ?? false
+    }
+
     /// A click on one of our notifications: open that session in its own Claude.
     func openFromNotification(_ info: [AnyHashable: Any]) {
         guard let pid = info["profile"] as? String, let p = profiles.first(where: { $0.id == pid }) else { return }
@@ -66,6 +112,7 @@ extension AppModel {
             // A terminal or editor session: bring forward the app it runs in.
             if let sp = info["pid"] as? Int, let host = Registry.hostApp(of: Int32(sp)),
                let app = NSRunningApplication(processIdentifier: host.pid) {
+                if let tty = Registry.tty(of: Int32(sp)), Self.selectTab(tty: tty, in: app.bundleIdentifier ?? "") { return }
                 app.activate(options: [.activateAllWindows])
             } else {
                 NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))

@@ -51,10 +51,10 @@ if [ -n "$IDENTITY" ]; then
   codesign --force --options runtime $TS --sign "$IDENTITY" --preserve-metadata=entitlements "$S/XPCServices/Downloader.xpc"
   codesign --force --options runtime $TS --sign "$IDENTITY" "$S/Autoupdate" "$S/Updater.app"
   codesign --force --options runtime $TS --sign "$IDENTITY" "$APP/Contents/Frameworks/Sparkle.framework"
-  codesign --force --options runtime $TS --sign "$IDENTITY" "$APP"
+  codesign --force --options runtime $TS --sign "$IDENTITY" --entitlements Resources/ClaudeBridge.entitlements "$APP"
   echo "Signed with ${NAME:-$IDENTITY}"
 else
-  codesign --force --deep --sign - --timestamp=none "$APP"
+  codesign --force --deep --sign - --timestamp=none --entitlements Resources/ClaudeBridge.entitlements "$APP"
   echo "Signed ad hoc (no signing certificate found)"
 fi
 # Keep the build copy out of Spotlight and the app launcher: only the installed one should show.
