@@ -12,7 +12,9 @@
 
 <p align="center">
   <a href="https://github.com/lakeba/claude-bridge/actions/workflows/ci.yml"><img src="https://github.com/lakeba/claude-bridge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/lakeba/claude-bridge/releases/latest"><img src="https://img.shields.io/badge/download-DMG-c9643c" alt="Download"></a>
+  <a href="https://lakeba.github.io/claude-bridge/"><img src="https://img.shields.io/badge/website-claude--bridge-c9643c" alt="Website"></a>
+  <a href="https://github.com/lakeba/claude-bridge/releases/latest"><img src="https://img.shields.io/github/v/release/lakeba/claude-bridge?color=c9643c&label=download" alt="Download"></a>
+  <a href="https://github.com/lakeba/claude-bridge/stargazers"><img src="https://img.shields.io/github/stars/lakeba/claude-bridge?style=flat&color=c9643c" alt="Stars"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-555" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-555" alt="Universal">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT License"></a>
@@ -163,7 +165,7 @@ Claude Bridge is **free, with every feature included**, and **open source under 
 
 ## Install
 
-1. Download **Claude-Bridge-&lt;version&gt;.dmg** from the [latest release](https://github.com/lakeba/claude-bridge/releases/latest).
+1. Download **Claude-Bridge-&lt;version&gt;.dmg** from the [website](https://lakeba.github.io/claude-bridge/) or the [latest release](https://github.com/lakeba/claude-bridge/releases/latest).
 2. Open it and drag **Claude Bridge** to **Applications**.
 3. Open it. Its icon appears in the menu bar, at the top right of your screen.
 

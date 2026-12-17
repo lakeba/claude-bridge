@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Bridge · Every Claude account, one team</title>
+<meta name="description" content="A free, open-source Mac menu bar app: run all your Claude accounts side by side, let their Claude Code sessions talk, move sessions between accounts and Macs, and see what each account uses.">
+<meta property="og:title" content="Claude Bridge · Every Claude account, one team">
+<meta property="og:description" content="Run all your Claude accounts side by side on your Mac, orchestrate their sessions as one team, and move work between accounts and Macs. Free and open source.">
+<meta property="og:image" content="https://lakeba.github.io/claude-bridge/assets/social.png">
+<meta property="og:url" content="https://lakeba.github.io/claude-bridge/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b08);--ink:light-dark(#14110f,#f4ede7);--soft:light-dark(#5f5752,#b9aca3);--clay:#c9643c;--clay2:light-dark(#a44f2e,#f09a74);--mist:light-dark(#fbf1ea,#1d130d);--line:light-dark(#ecdfd6,#3a2a20);--card:light-dark(#ffffff,#17100b)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(40px,6.2vw,76px);font-weight:700}
+h2{font-size:clamp(30px,4vw,48px);font-weight:600}
+h3{font-size:20px;font-weight:600}
+p{margin:0 0 14px}
+a{color:var(--clay2)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(56px,8vw,110px) 0}
+.mist{background:var(--mist)}
+.clayband{background:var(--clay);color:#fff}
+.clayband a{color:#fff}
+.lead{font-size:clamp(18px,2vw,21px);color:var(--soft);max-width:60ch}
+.clayband .lead{color:#fff}
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:18px;height:62px}
+nav .brand{display:flex;align-items:center;gap:10px;font:600 18px "Space Grotesk",sans-serif;color:var(--ink);text-decoration:none}
+nav .brand img{width:30px;height:30px;border-radius:7px}
+nav .links{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+nav .links a{color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:8px;font-size:15px;white-space:nowrap}
+nav .links a:hover,nav .links a:focus-visible{background:var(--mist);outline:none}
+@media(max-width:760px){nav .links a.opt{display:none}}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:13px 20px;font-weight:600;text-decoration:none;font-size:16px;border:1px solid transparent;min-height:48px}
+.btn.p{background:var(--clay);color:#fff}
+.btn.p:hover{filter:brightness(1.07)}
+.btn.s{border-color:var(--line);color:var(--ink);background:var(--card)}
+.clayband .btn.p{background:#fff;color:#8a3a17}
+.small{font-size:14px;color:var(--soft)}
+.clayband .small{color:#fff}
+.hero{padding:clamp(40px,6vw,80px) 0 0;overflow:hidden}
+.hero .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:920px){.hero .grid{grid-template-columns:minmax(0,1fr)}}
+.ctas{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 10px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.badges span{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--soft)}
+/* The live mock-up */
+.desk{position:relative;border-radius:22px;padding:18px 18px 26px;background:linear-gradient(140deg,#e8b393,#c9643c 45%,#6b2f18);min-height:520px;box-shadow:0 30px 80px rgba(120,50,20,.25)}
+.menubar{display:flex;align-items:center;gap:14px;justify-content:flex-end;color:#fff;font:500 13px system-ui;padding:2px 6px 12px}
+.menubar .cb{display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.22)}
+.menubar .cb i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.panel{margin-left:auto;width:min(100%,350px);background:light-dark(rgba(246,246,246,.97),rgba(38,38,40,.97));color:light-dark(#1d1d1f,#f2f2f7);border-radius:13px;padding:8px 0;font:13px/1.4 -apple-system,system-ui,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.3)}
+.panel .h{display:flex;justify-content:space-between;color:light-dark(#6e6e73,#a1a1a6);font-size:11.5px;font-weight:600;padding:7px 14px 3px}
+.panel .it{display:flex;align-items:center;gap:8px;padding:4px 14px;min-height:26px;cursor:default}
+.panel .it:hover{background:#0a7aff;color:#fff;border-radius:6px;margin:0 6px;padding:4px 8px}
+.panel .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700;flex:none}
+.panel .d{width:7px;height:7px;border-radius:50%;flex:none}
+.panel .r{margin-left:auto;font-size:12px;opacity:.75}
+.panel .sep{border-top:1px solid light-dark(#d2d2d7,#48484a);margin:6px 12px}
+.panel .pill{font-size:10.5px;padding:0 6px;border-radius:999px;background:light-dark(#e1ecff,#1d3557);color:light-dark(#0a4fb3,#9ec5ff)}
+.toast{position:absolute;left:18px;bottom:24px;width:min(78%,320px);background:light-dark(rgba(255,255,255,.97),rgba(44,44,46,.97));color:light-dark(#1d1d1f,#f2f2f7);border-radius:14px;padding:10px 12px;display:flex;gap:10px;font:12.5px/1.35 -apple-system,system-ui,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.25);animation:pop 6s ease-in-out infinite}
+.toast img{width:30px;height:30px;border-radius:7px}
+@keyframes pop{0%,8%{opacity:0;transform:translateY(10px)}14%,80%{opacity:1;transform:none}90%,100%{opacity:0;transform:translateY(10px)}}
+/* Story */
+.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(24px,4vw,60px);align-items:center}
+@media(max-width:920px){.story{grid-template-columns:minmax(0,1fr)}}
+.story img{width:100%;border-radius:16px;border:1px solid var(--line)}
+.points{display:grid;gap:16px;margin-top:10px}
+.points div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px}
+.points b{display:block}
+.ico{width:44px;height:44px;border-radius:12px;background:var(--mist);display:grid;place-items:center;color:var(--clay2)}
+.ico svg{width:22px;height:22px}
+/* Features */
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:36px}
+.feat article{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.feat article p{color:var(--soft);font-size:16px;margin:8px 0 0}
+.feat .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--clay2);background:var(--mist);border-radius:999px;padding:2px 10px;margin-bottom:12px}
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px;margin-top:34px;counter-reset:s}
+.steps div{border-top:3px solid #fff;padding-top:14px}
+.steps div::before{counter-increment:s;content:counter(s);font:700 44px/1 "Space Grotesk",sans-serif;display:block;margin-bottom:8px;opacity:.9}
+.steps p{color:#fff;opacity:.92;font-size:16px}
+/* Move */
+.move{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px;margin-top:34px}
+.move article{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+.flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 10px;font:600 14px "Space Grotesk",sans-serif}
+.flow span{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--mist)}
+.flow i{color:var(--clay2);font-style:normal}
+.move ul{margin:8px 0 0;padding-left:20px;color:var(--soft);font-size:16px}
+/* Privacy */
+.trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px;margin-top:30px}
+.trust div{border-left:3px solid var(--clay);padding:4px 0 4px 16px}
+.trust p{color:var(--soft);font-size:16px;margin:6px 0 0}
+/* FAQ */
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::after{content:"+";color:var(--clay2);font-size:22px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{color:var(--soft);margin:10px 0 0;max-width:72ch}
+summary:focus-visible{outline:2px solid var(--clay);outline-offset:4px;border-radius:4px}
+footer{padding:40px 0;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mist);padding:1px 6px;border-radius:5px}
+</style>
+</head>
+<body>
+
+<nav aria-label="Main">
+ <div class="wrap">
+  <a class="brand" href="#"><img src="assets/icon.png" alt="">Claude Bridge</a>
+  <div class="links">
+   <a href="#features">Features</a>
+   <a class="opt" href="#move">Move sessions</a>
+   <a class="opt" href="#privacy">Privacy</a>
+   <a href="#faq">FAQ</a>
+   <a href="https://github.com/lakeba/claude-bridge">GitHub</a>
+  </div>
+ </div>
+</nav>
+
+<header class="hero">
+ <div class="wrap grid">
+  <div>
+   <h1>Every Claude account.<br>One team.</h1>
+   <p class="lead" style="margin-top:20px">Claude Bridge runs all your Claude accounts side by side on your Mac, lets their Claude Code sessions work together, and moves a session to another account or another Mac when you need it there.</p>
+   <div class="ctas">
+    <a class="btn p" id="dl" href="https://github.com/lakeba/claude-bridge/releases/latest">
+     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
+     <span>Download for Mac</span></a>
+    <a class="btn s" href="https://github.com/lakeba/claude-bridge">
+     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5Z"/></svg>
+     <span>Star on GitHub</span><span id="stars" class="small"></span></a>
+   </div>
+   <p class="small" id="ver">Free and open source · MIT · macOS 14 or later · Apple silicon and Intel</p>
+   <div class="badges"><span>Claude for Mac</span><span>Claude Code</span><span>Menu bar app</span><span>No account needed</span></div>
+  </div>
+
+  <div class="desk" role="img" aria-label="A Mac desktop with Claude Bridge's menu open: two profiles, their running sessions, a paired Mac, and a notification that a session finished.">
+   <div class="menubar"><span>Wed 9:41</span><span class="cb"><svg width="14" height="12" viewBox="0 0 28 24" fill="none" stroke="#fff" stroke-width="2.6"><circle cx="5" cy="5" r="3"/><circle cx="23" cy="5" r="3"/><circle cx="14" cy="20" r="3"/><path d="M8 5h12M6.5 7.5l6 10M21.5 7.5l-6 10"/></svg><i style="background:#9a9a9f"></i><i style="background:#378ADD"></i><i style="background:#3fb26b"></i></span></div>
+   <div class="panel">
+    <div class="h"><span>Profiles</span></div>
+    <div class="it"><span class="av" style="background:#8e8e93">W</span><div><div>Work</div><div style="font-size:11.5px;opacity:.7">Open · 3 running · $4.20 today</div></div></div>
+    <div class="it"><span class="av" style="background:#378ADD">P</span><div><div>Personal</div><div style="font-size:11.5px;opacity:.7">Open · 2 running · $1.85 today</div></div></div>
+    <div class="it"><span class="av" style="background:#3fb26b">C</span><div><div>Client</div><div style="font-size:11.5px;opacity:.7">Open · 1 running</div></div></div>
+    <div class="sep"></div>
+    <div class="h"><span>Sessions</span><span>Allowed</span></div>
+    <div class="it"><span class="d" style="background:#34c759"></span>Lead · release plan<span class="r">☑</span></div>
+    <div class="it"><span class="d" style="background:#ff9f0a"></span>API research<span class="r">☑</span></div>
+    <div class="it"><span class="d" style="background:#34c759"></span>Checkout redesign<span class="pill">from Work</span><span class="r">☐</span></div>
+    <div class="it"><span class="d" style="background:#34c759"></span>Test runner<span class="r">☑</span></div>
+    <div class="sep"></div>
+    <div class="h"><span>Studio Mac</span><span style="color:#2fa84f">● online</span></div>
+    <div class="it"><span class="d" style="background:#34c759"></span>Data pipeline<span class="r">Bring Here…</span></div>
+    <div class="sep"></div>
+    <div class="it">Usage…</div><div class="it">Doctor…</div>
+   </div>
+   <div class="toast"><img src="assets/icon.png" alt=""><div><b>API research finished</b>Work · payments-api · worked 6 min</div></div>
+  </div>
+ </div>
+</header>
+
+<section class="band" id="story">
+ <div class="wrap story">
+  <div>
+   <h2>One mind, many Claudes</h2>
+   <p class="lead" style="margin-top:16px">Real work has many parts. One Claude researches in your work account, another builds in your personal one, a third tests against a client's setup. Claude Bridge lets them run at once and report to one lead.</p>
+   <div class="points">
+    <div><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></span><p><b>Every account side by side</b>Each in its own Claude for Mac and its own Claude Code, fully separate, all open together.</p></div>
+    <div><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8.2l4.6 8.4M17.7 8.2l-4.6 8.4"/></svg></span><p><b>Sessions that talk across accounts</b>A lead session asks <code>@Tests: run the suite</code> in another account, and the answer comes back to it.</p></div>
+    <div><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><p><b>You stay in charge</b>Only sessions you tick can talk. Nothing is ever taken as your approval.</p></div>
+   </div>
+  </div>
+  <figure style="margin:0"><img src="assets/orchestra.gif" alt="Animation: a lead session sends tasks through Claude Bridge to sessions in four accounts, and the results flow back" loading="lazy"></figure>
+ </div>
+</section>
+
+<section class="band mist" id="features">
+ <div class="wrap">
+  <h2>Everything a multi-account Claude setup needs</h2>
+  <p class="lead" style="margin-top:14px">One small menu bar app. No servers of ours in the way of your chats, no account to make.</p>
+  <div class="feat">
+   <article><span class="tag">Profiles</span><h3>An account per profile</h3><p>Claude for Mac, Claude Code, or both, each with its own sign-in, chats, memory, skills and tools. Made in seconds.</p></article>
+   <article><span class="tag">Bridge</span><h3>Cross-account messages</h3><p>Sessions use Claude Code's own messaging to reach sessions in other accounts. Replies come back by themselves.</p></article>
+   <article><span class="tag">Move</span><h3>Move a session to another account</h3><p>Over budget in one account? Continue the same conversation in another, with a cost estimate first.</p></article>
+   <article><span class="tag">Bring here</span><h3>Bring a session from another Mac</h3><p>Pair two Macs with a link and a six-digit code, then bring a session home with its project, end-to-end encrypted.</p></article>
+   <article><span class="tag">Usage</span><h3>What each account uses</h3><p>Tokens and estimated cost per account, project and model, with weekly budgets that warn you at 80%.</p></article>
+   <article><span class="tag">Notifications</span><h3>The right Claude, every time</h3><p>"Finished" and "needs your answer" notifications that name the profile and open the session where it lives.</p></article>
+   <article><span class="tag">Colours</span><h3>Tell windows apart</h3><p>Each profile gets a tinted Claude icon in the Dock and a coloured dot in the menu bar.</p></article>
+   <article><span class="tag">Doctor</span><h3>Fixes itself</h3><p>Checks Claude, every profile, the bridge and updates, and repairs the usual problems with one click.</p></article>
+  </div>
+ </div>
+</section>
+
+<section class="band clayband" id="start">
+ <div class="wrap">
+  <h2>Running in five minutes</h2>
+  <div class="steps">
+   <div><h3>Install</h3><p>Download the DMG, drag Claude Bridge to Applications and open it. It lives in your menu bar.</p></div>
+   <div><h3>Add accounts</h3><p>New Profile… for each account, pick a colour, sign in once in each.</p></div>
+   <div><h3>Allow sessions</h3><p>Tick the Claude Code sessions that may talk across accounts.</p></div>
+   <div><h3>Give a plan</h3><p>Tell your lead session what to do. It delegates; you decide.</p></div>
+  </div>
+  <div class="ctas" style="margin-top:34px"><a class="btn p" id="dl2" href="https://github.com/lakeba/claude-bridge/releases/latest">Download for Mac</a><a class="btn s" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" href="https://github.com/lakeba/claude-bridge/blob/main/docs/GUIDE.md">Read the guide</a></div>
+ </div>
+</section>
+
+<section class="band" id="move">
+ <div class="wrap">
+  <h2>Work goes where it should</h2>
+  <p class="lead" style="margin-top:14px">A Claude Code session is a conversation plus a project. Claude Bridge moves both, safely, and never cuts a reply off.</p>
+  <div class="move">
+   <article>
+    <h3>Between your accounts</h3>
+    <div class="flow"><span>Work</span><i>→</i><span>Personal</span></div>
+    <ul><li>Shows the first reply's cost before you move</li><li>Appears in the other Claude right away, no restart</li><li>The original is archived, or kept, your choice</li></ul>
+   </article>
+   <article>
+    <h3>Between your Macs</h3>
+    <div class="flow"><span>Office Mac</span><i>→ encrypted →</i><span>Home Mac</span></div>
+    <ul><li>Pair once with a link and a six-digit code</li><li>Brings the git branch, uncommitted changes and new files</li><li>Secrets like <code>.env</code> travel only if you tick them</li></ul>
+   </article>
+  </div>
+ </div>
+</section>
+
+<section class="band mist" id="privacy">
+ <div class="wrap">
+  <h2>Private by design</h2>
+  <div class="trust">
+   <div><h3>Your chats never pass through us</h3><p>Messages between your sessions stay on your Mac. Claude Bridge never reads Claude's sign-ins or tokens.</p></div>
+   <div><h3>End-to-end encrypted relay</h3><p>Moving between Macs goes through a relay that only ever holds locked data. The key is made on your two Macs.</p></div>
+   <div><h3>Your Claude, untouched</h3><p>Profiles use Claude's own supported options. Claude itself is never modified.</p></div>
+   <div><h3>Open source</h3><p>Every line is on GitHub under the MIT license. Updates are checked against a signing key built into the app.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="faq">
+ <div class="wrap" style="max-width:860px">
+  <h2>Questions</h2>
+  <div style="margin-top:24px">
+   <details><summary>Is it made by Anthropic?</summary><p>No. Claude Bridge is an independent open-source project. It uses Claude's own supported options for separate profiles, and parts of Claude Code that aren't documented for the bridge, so it pauses itself when it sees a Claude Code version it hasn't checked.</p></details>
+   <details><summary>Does it cost anything?</summary><p>Claude Bridge is free, with every feature included. Each account uses its own Claude plan as usual.</p></details>
+   <details><summary>Is it compatible with claude-multiprofile?</summary><p>Yes. Both tools share the same profile files, so profiles made in either work in both.</p></details>
+   <details><summary>What do I need?</summary><p>A Mac with macOS 14 or later, and Claude for Mac, Claude Code, or both.</p></details>
+   <details><summary>Why does macOS ask me to confirm the first launch?</summary><p>Until builds are notarized by Apple, macOS asks once. Open System Settings → Privacy &amp; Security and click Open Anyway. The installer window shows how.</p></details>
+   <details><summary>Can chats in Claude for Mac move between accounts?</summary><p>Claude chats live with your account at Anthropic, so they follow you to every Mac signed in to it. Between accounts they can't be transferred. Claude Code sessions are on your Mac, which is why those can move.</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band clayband">
+ <div class="wrap" style="text-align:center">
+  <h2>Put all your Claudes to work</h2>
+  <p class="lead" style="margin:14px auto 0">Free, open source, and a minute to set up.</p>
+  <div class="ctas" style="justify-content:center"><a class="btn p" id="dl3" href="https://github.com/lakeba/claude-bridge/releases/latest">Download for Mac</a></div>
+ </div>
+</section>
+
+<footer>
+ <div class="wrap">
+  <span>Claude Bridge · MIT License · <a href="https://github.com/lakeba/claude-bridge">GitHub</a> · <a href="https://github.com/lakeba/claude-bridge/blob/main/docs/GUIDE.md">Guide</a> · <a href="https://github.com/lakeba/claude-bridge/issues">Issues</a></span>
+  <span>"Claude" is a trademark of Anthropic. Claude Bridge is not made by, affiliated with or endorsed by Anthropic.</span>
+ </div>
+</footer>
+
+<script>
+{
+ // Point the download buttons at the latest DMG, and show the version and star count.
+ fetch("https://api.github.com/repos/lakeba/claude-bridge/releases/latest").then(r => r.ok ? r.json() : null).then(rel => {
+  if (!rel) return;
+  const dmg = (rel.assets || []).find(a => a.name.endsWith(".dmg"));
+  if (dmg) for (const id of ["dl", "dl2", "dl3"]) document.getElementById(id).href = dmg.browser_download_url;
+  const v = document.getElementById("ver");
+  v.textContent = "Version " + String(rel.tag_name).replace(/^v/, "") + " · free and open source · MIT · macOS 14 or later · Apple silicon and Intel";
+ }).catch(() => {});
+ fetch("https://api.github.com/repos/lakeba/claude-bridge").then(r => r.ok ? r.json() : null).then(repo => {
+  if (repo && repo.stargazers_count > 0) document.getElementById("stars").textContent = "★ " + repo.stargazers_count;
+ }).catch(() => {});
+}
+</script>
+</body>
+</html>
