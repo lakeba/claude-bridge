@@ -63,8 +63,8 @@ extension AppModel {
     }
 
     /// Moves a session, reporting each step. Returns nil when everything worked, else what went wrong.
-    func performMove(_ c: MoveCandidate, from: ClaudeProfile, to: ClaudeProfile, original: OriginalMode, then after: AfterMove,
-                     step: @escaping @MainActor (String) -> Void) async -> String? {
+    func performMove(_ c: MoveCandidate, from: ClaudeProfile, to: ClaudeProfile, original: OriginalMode, deleteOriginal: Bool = false,
+                     then after: AfterMove, step: @escaping @MainActor (String) -> Void) async -> String? {
         // 1. Nothing that would be stopped may be working.
         if liveSession(c.cliSessionId, in: from)?.status == "busy" {
             return "\"\(c.title)\" is working right now. Try again when its dot is green."
@@ -87,24 +87,39 @@ extension AppModel {
 
         // 3. The original.
         if original != .keep {
+            let verb = deleteOriginal ? "Deleted it from" : "Removed it from"
+            let done = deleteOriginal ? " (its files are in the Trash)" : " (it's in the app's archive)"
+            func remove(_ rec: String?) throws {
+                if deleteOriginal {
+                    try SessionMover.trash(recordAt: rec, cliSessionId: c.cliSessionId, codeFolder: from.code?.configDir)
+                } else if let rec { try SessionMover.archive(recordAt: rec) }
+            }
             if let rec = c.appRecord {
                 if !desktopRunning(from) {
-                    try? SessionMover.archive(recordAt: rec)
-                    step("Removed it from Claude \(from.displayName)")
+                    do { try remove(rec) } catch { return "\(error)" }
+                    step("\(verb) Claude \(from.displayName)\(done)")
                 } else if original == .removeNow {
                     await quitDesktop(from)
                     step("Closed Claude \(from.displayName)")
-                    do { try SessionMover.archive(recordAt: rec) } catch { return "\(error)" }
-                    step("Removed it from Claude \(from.displayName)")
+                    do { try remove(rec) } catch { return "\(error)" }
+                    step("\(verb) Claude \(from.displayName)\(done)")
                     openDesktop(from)
                     step("Opened Claude \(from.displayName) again")
                 } else {
-                    PendingArchives.add(profileID: from.id, recordPath: rec)
+                    PendingArchives.add(profileID: from.id, recordPath: rec, delete: deleteOriginal,
+                                        cliSessionId: c.cliSessionId, codeFolder: from.code?.configDir)
                     step("It leaves Claude \(from.displayName) the next time that app closes")
                 }
-            } else if let live = liveSession(c.cliSessionId, in: from) {
-                kill(live.pid, SIGTERM)
-                step("Stopped the original in its terminal")
+            } else {
+                if let live = liveSession(c.cliSessionId, in: from) {
+                    kill(live.pid, SIGTERM)
+                    step("Stopped the original in its terminal")
+                }
+                if deleteOriginal {
+                    try? await Task.sleep(for: .seconds(1))
+                    do { try remove(nil) } catch { return "\(error)" }
+                    step("Moved its history in \(from.displayName) to the Trash")
+                }
             }
         }
 
@@ -147,6 +162,7 @@ struct MoveSessionView: View {
     @State private var sessionID = ""
     @State private var after: AfterMove = .later
     @State private var original: OriginalMode = .removeWhenClosed
+    @State private var deleteOriginal = false
     @State private var candidates: [MoveCandidate] = []
     @State private var confirmed = false
     @State private var steps: [String] = []
@@ -207,17 +223,27 @@ struct MoveSessionView: View {
             group("The original in \(f.displayName)") {
                 if s.appRecord != nil && model.desktopRunning(f) {
                     let n = model.liveSessions(of: f).count
-                    option("Remove it now", "Claude \(f.displayName) restarts to drop it\(n > 0 ? "; its \(n) running session\(n == 1 ? "" : "s") stop for a moment" : ""). Not for the Claude you're chatting in.", .removeNow, $original)
+                    option("Remove it now", "Claude \(f.displayName) restarts to drop it\(n > 0 ? "; its \(n) running session\(n == 1 ? " stops" : "s stop") for a moment" : ""). Not for the Claude you're chatting in.", .removeNow, $original)
                     option("Remove it when Claude \(f.displayName) next closes", "It stays in the sidebar until then. Don't keep using it.", .removeWhenClosed, $original)
                 } else {
                     option("Remove it", s.appRecord == nil ? "Stops it in its terminal; the history stays on disk." : "Claude \(f.displayName) isn't open, so it's removed right away.", .removeWhenClosed, $original)
                 }
                 option("Keep it", "Both copies stay. Use only one of them.", .keep, $original)
+                if original != .keep {
+                    Toggle(isOn: $deleteOriginal) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Delete it instead of archiving")
+                            Text("Its entry and its history in \(f.displayName) go to the Trash, so it can't be reopened there. Archiving keeps a way back.")
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .toggleStyle(.checkbox).padding(.leading, 24)
+                }
             }
             group("Then, in \(t.displayName)") {
                 let n = model.liveSessions(of: t).count
                 option("Show it when Claude \(t.displayName) next starts", "Nothing is interrupted.", .later, $after)
-                option("Restart Claude \(t.displayName) now", "It appears in the Code sidebar right away\(n > 0 ? "; \(n) running session\(n == 1 ? "" : "s") stop for a moment" : ""). Not for the Claude you're chatting in.", .restartApp, $after)
+                option("Restart Claude \(t.displayName) now", "It appears in the Code sidebar right away\(n > 0 ? "; \(n) running session\(n == 1 ? " stops" : "s stop") for a moment" : ""). Not for the Claude you're chatting in.", .restartApp, $after)
                 option("Open it in Terminal", "Continues right away with claude --resume, as \(t.displayName).", .terminal, $after)
             }
             Toggle(isOn: $confirmed) {
@@ -331,7 +357,7 @@ struct MoveSessionView: View {
         guard let s = session, let f = from, let t = to else { return }
         working = true; steps = []; failure = nil
         Task {
-            failure = await model.performMove(s, from: f, to: t, original: original, then: after) { steps.append($0) }
+            failure = await model.performMove(s, from: f, to: t, original: original, deleteOriginal: deleteOriginal, then: after) { steps.append($0) }
             working = false; finished = true
         }
     }

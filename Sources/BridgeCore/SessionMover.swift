@@ -168,6 +168,20 @@ public enum SessionMover {
         _ = try fm.replaceItemAt(URL(fileURLWithPath: path), withItemAt: URL(fileURLWithPath: path + ".tmp"))
     }
 
+    /// Deletes the original: its record and its history go to the Trash (so they can still be recovered).
+    /// Like archiving, only while its Claude for Mac is closed.
+    public static func trash(recordAt path: String?, cliSessionId: String, codeFolder: String?) throws {
+        if let path, fm.fileExists(atPath: path) {
+            guard readJSON(path)?["recordKind"] as? String == "ccd" else { throw MoveError.unknownFormat("the original's record can't be read") }
+            try fm.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+        }
+        if let code = codeFolder, let h = historyFile(cliSessionId: cliSessionId, in: code) {
+            let sub = (h as NSString).deletingPathExtension
+            try fm.trashItem(at: URL(fileURLWithPath: h), resultingItemURL: nil)
+            if fm.fileExists(atPath: sub) { try? fm.trashItem(at: URL(fileURLWithPath: sub), resultingItemURL: nil) }
+        }
+    }
+
     public static func isArchived(_ path: String) -> Bool { (readJSON(path)?["isArchived"] as? Bool) == true }
 
     /// A minimal record for a terminal session going into Claude for Mac.
@@ -199,7 +213,13 @@ public enum SessionMover {
 
 /// Originals to archive once their Claude for Mac is closed (it rewrites its records while it runs).
 public enum PendingArchives {
-    public struct Item: Codable, Hashable, Sendable { public var profileID: String; public var recordPath: String; public var added: Date }
+    public struct Item: Codable, Hashable, Sendable {
+        public var profileID: String; public var recordPath: String; public var added: Date
+        /// Delete (to the Trash) instead of archiving; then these say what else goes.
+        public var delete: Bool? = nil
+        public var cliSessionId: String? = nil
+        public var codeFolder: String? = nil
+    }
 
     static var url: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/ClaudeBridge/pending-archives.json")
@@ -214,8 +234,10 @@ public enum PendingArchives {
         if let d = try? JSONEncoder().encode(items) { try? d.write(to: url, options: .atomic) }
     }
 
-    public static func add(profileID: String, recordPath: String) {
-        save(load().filter { $0.recordPath != recordPath } + [Item(profileID: profileID, recordPath: recordPath, added: Date())])
+    public static func add(profileID: String, recordPath: String, delete: Bool = false, cliSessionId: String? = nil, codeFolder: String? = nil) {
+        let item = Item(profileID: profileID, recordPath: recordPath, added: Date(), delete: delete ? true : nil,
+                        cliSessionId: cliSessionId, codeFolder: codeFolder)
+        save(load().filter { $0.recordPath != recordPath } + [item])
     }
 
     /// Archives the originals of profiles whose app isn't running. Returns how many were done.
@@ -228,7 +250,9 @@ public enum PendingArchives {
             if !FileManager.default.fileExists(atPath: item.recordPath) { return true }
             if Date().timeIntervalSince(item.added) > 30 * 86_400 { return true }
             guard !runningProfiles.contains(item.profileID) else { return false }
-            if (try? SessionMover.archive(recordAt: item.recordPath)) != nil { done += 1; return true }
+            if item.delete == true, let cli = item.cliSessionId {
+                if (try? SessionMover.trash(recordAt: item.recordPath, cliSessionId: cli, codeFolder: item.codeFolder)) != nil { done += 1; return true }
+            } else if (try? SessionMover.archive(recordAt: item.recordPath)) != nil { done += 1; return true }
             return false
         }
         save(items)

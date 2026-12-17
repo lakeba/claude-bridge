@@ -118,6 +118,7 @@ The window shows where the session works, what it cost this week, and roughly wh
 - **Remove it now**: quits that profile's Claude for Mac, archives the session, and opens the app again. Its running sessions stop for a moment, and Claude Bridge refuses while any of them is working. Don't pick it for the Claude you're chatting in.
 - **Remove it when Claude <profile> next closes** (default): Claude for Mac keeps its list in memory and writes it back, so the session can only be archived while the app is closed. Claude Bridge does it as soon as it sees that app closed. Until then, don't use the original.
 - **Keep it**: both copies stay; use only one.
+- **Delete it instead of archiving** (with either remove choice): the original's entry and its history in the old account go to the Trash instead of the app's archive, so it can't be reopened there. Archiving is the default because it keeps a way back.
 - A terminal session is stopped instead (its history stays on disk).
 
 **In the new account**

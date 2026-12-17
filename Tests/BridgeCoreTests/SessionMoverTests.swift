@@ -55,6 +55,12 @@ import Testing
         #expect(SessionMover.isArchived(recPath))
         #expect(SessionMover.appSessions(of: a).isEmpty)
         #expect(SessionMover.readJSON(recPath)?["title"] as? String == "Shop")
+
+        try SessionMover.trash(recordAt: recPath, cliSessionId: cli, codeFolder: a.code!.configDir)
+        #expect(!fm.fileExists(atPath: recPath))
+        #expect(!fm.fileExists(atPath: "\(proj)/\(cli).jsonl"))
+        #expect(!fm.fileExists(atPath: "\(proj)/\(cli)"))
+        #expect(fm.fileExists(atPath: "\(b.code!.configDir)/projects/-Users-me-shop/\(cli).jsonl"))   // the copy stays
     }
 
     @Test func refusesUnknownRecordFormat() throws {
