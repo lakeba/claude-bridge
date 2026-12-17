@@ -138,6 +138,9 @@ public enum ProfileManager {
         if !p.isDefault { script += "export CLAUDE_CONFIG_DIR=\(shellQuote(c.configDir))\n" }
         if let gh = c.ghConfigDir { script += "export GH_CONFIG_DIR=\(shellQuote(gh))\n" }
         script += "cd \(folder.map(shellQuote) ?? "~")\nclear\n"
+        // Name the window after the profile, and keep Claude Code from replacing that title.
+        let title = (["Claude", p.displayName] + (folder.map { [($0 as NSString).lastPathComponent] } ?? [])).joined(separator: " · ")
+        script += "printf '\\033]0;%s\\007' \(shellQuote(title))\nexport CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1\n"
         script += sessionID.map { "claude --resume \(shellQuote($0))\n" } ?? "claude\n"
         try script.write(to: file, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
