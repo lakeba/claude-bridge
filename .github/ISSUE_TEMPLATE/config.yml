@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Questions and ideas
+    url: https://github.com/lakeba/claude-bridge/discussions
+    about: Ask how to do something, or suggest a feature.
   - name: Security problem
     url: https://github.com/lakeba/claude-bridge/security/advisories/new
     about: Report it privately, please.

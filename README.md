@@ -187,6 +187,13 @@ Claude Bridge is **free, with every feature included**, and **open source under 
 
 Something off? Menu bar → **Doctor…** checks everything and fixes what it can.
 
+With Homebrew:
+
+```bash
+brew trust lakeba/tap
+brew install --cask lakeba/tap/claude-bridge
+```
+
 Prefer to build it yourself? `scripts/build-app.sh --install`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Good to know

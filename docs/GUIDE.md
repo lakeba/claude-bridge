@@ -24,6 +24,14 @@ scripts/build-app.sh --install
 
 This builds `build.noindex/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applications` and opens it. After that, the app updates itself (see [Updates](#updates)). The icon appears in the menu bar; there is no Dock icon. Turn on **Settings → General → Open Claude Bridge at login** to keep it running.
 
+
+With Homebrew (Homebrew asks you to trust a third-party tap once):
+
+```bash
+brew trust lakeba/tap
+brew install --cask lakeba/tap/claude-bridge
+```
+
 ## Profiles
 
 **New** (menu bar or Settings → Profiles) asks for a name and whether you want Claude Desktop, Claude Code or both. For a profile named `work` it creates exactly what claude-multiprofile would:

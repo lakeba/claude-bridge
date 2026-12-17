@@ -98,3 +98,14 @@ git tag "$TAG"
 git push origin main "$TAG"
 gh release create "$TAG" "$ZIP" "$ZIP.sig" "$DMG" --title "Claude Bridge $VERSION" --notes "$NOTES"
 echo "Released $TAG"
+
+# Homebrew: point the cask in lakeba/homebrew-tap at the new DMG.
+TAP_DIR="$(mktemp -d)"
+if gh repo clone lakeba/homebrew-tap "$TAP_DIR" -- -q 2>/dev/null; then
+  SUM="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+  sed -i '' -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$SUM\"/" "$TAP_DIR/Casks/claude-bridge.rb"
+  git -C "$TAP_DIR" commit -qam "Claude Bridge $VERSION" && git -C "$TAP_DIR" push -q && echo "Homebrew cask updated to $VERSION"
+  rm -rf "$TAP_DIR"
+else
+  echo "Couldn't reach lakeba/homebrew-tap: update its cask by hand."
+fi
