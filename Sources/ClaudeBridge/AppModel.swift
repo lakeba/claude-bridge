@@ -19,6 +19,10 @@ final class AppModel {
     var instances: [DesktopInstance] = []
     var accounts: [String: AccountInfo] = [:]
     var photos: [String: NSImage] = [:]
+    /// What of Claude is installed on this Mac (checked at launch and when the menu opens).
+    var claudeAppInstalled = true
+    var claudeCLIInstalled = true
+    var claudeInstalled: Bool { claudeAppInstalled || claudeCLIInstalled }
     let updater = Updater()
     let account = AccountService()
     /// Replies already seen in the Messages window.
@@ -47,6 +51,8 @@ final class AppModel {
         Task { [weak self] in
             let cli = await Task.detached { ProfileManager.multiprofileCLI() }.value
             self?.cliPath = cli
+            let claude = await Task.detached { ProfileManager.claudeCLI() }.value
+            self?.claudeCLIInstalled = claude != nil
         }
     }
 
@@ -81,6 +87,7 @@ final class AppModel {
     // MARK: - Profiles
 
     func refreshProfiles(save: Bool = true) {
+        claudeAppInstalled = ProfileManager.findClaudeApp() != nil
         profiles = ProfileManager.allProfiles()
         let ps = ProfileManager.runningCommands()
         instances = DesktopInstances.find(in: ps, profiles: profiles)

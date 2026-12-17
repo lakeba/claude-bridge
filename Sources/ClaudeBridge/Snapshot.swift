@@ -14,6 +14,7 @@ enum Snapshot {
 
     static func run(model: AppModel, into folder: String) {
         model.previewScan()
+        model.claudeCLIInstalled = ProfileManager.claudeCLI() != nil
         let views: [(String, AnyView)] = [
             ("menu", AnyView(MenuView(model: model))),
             ("settings-general", AnyView(GeneralTab(model: model).frame(width: 620, height: 440))),

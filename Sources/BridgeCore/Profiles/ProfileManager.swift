@@ -65,6 +65,15 @@ public enum ProfileManager {
         ["/Applications/Claude.app", "\(home)/Applications/Claude.app"].first { fm.fileExists(atPath: $0) }
     }
 
+    /// The `claude` command as a login shell finds it (apps started from the Dock lack the shell's PATH).
+    public static func claudeCLI() -> String? {
+        for p in ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+            where fm.isExecutableFile(atPath: p) { return p }
+        let r = run("/bin/zsh", ["-lc", "command -v claude"])
+        let path = r.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return r.status == 0 && path.hasPrefix("/") ? path : nil
+    }
+
     /// Every profile, the default install first.
     public static func allProfiles() -> [ClaudeProfile] {
         [ClaudeProfile.defaultProfile] + ProfileRegistry.load()

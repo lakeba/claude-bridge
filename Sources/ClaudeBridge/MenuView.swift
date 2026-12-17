@@ -28,6 +28,15 @@ struct MenuView: View {
             } else if case .downloading = model.updater.state {
                 Label("Installing the update…", systemImage: "arrow.down.circle").padding(.horizontal, 10)
             }
+            if !model.claudeInstalled {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Claude isn't installed on this Mac yet.", systemImage: "info.circle")
+                    Text("Claude Bridge works with Claude Desktop and Claude Code. Install Claude, sign in, then come back here to add profiles.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 10)
+                MenuItem("Get Claude for Mac…") { NSWorkspace.shared.open(URL(string: "https://claude.ai/download")!) }
+            }
             ForEach(model.warnings, id: \.self) { w in
                 Label(w, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
@@ -109,6 +118,7 @@ struct MenuView: View {
             SectionTitle("Profiles").padding(.horizontal, 10)
             ForEach(model.profiles) { p in
                 ProfileRow(profile: p, account: model.accounts[p.id], photo: model.photos[p.id], status: model.statuses[p.id] ?? ProfileStatus(),
+                           hasDesktop: model.claudeAppInstalled, hasCode: model.claudeCLIInstalled,
                            sessions: model.snapshot.sessions.filter { $0.accountID == p.sessionsDir }.count,
                            openDesktop: { model.openDesktop(p) },
                            openTerminal: { model.openTerminal(p) })
@@ -229,24 +239,40 @@ struct MenuView: View {
 
     // MARK: Activity
 
+    /// Whether the Activity section is open. Closed, it shows only its heading and counts.
+    @AppStorage("activityExpanded") private var activityExpanded = false
+
     private var activitySection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                SectionTitle("Activity")
-                Spacer()
-                Text("\(model.snapshot.forwarded) forwarded · \(model.snapshot.rejected) not delivered")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            let events = model.snapshot.events.filter { $0.kind != .info }.prefix(5)
-            if events.isEmpty {
-                Text("Nothing yet.").foregroundStyle(.secondary)
-            }
-            ForEach(Array(events)) { e in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: icon(e.kind)).foregroundStyle(color(e.kind)).font(.callout)
-                    Text(e.text).font(.callout).lineLimit(2)
+            Button { withAnimation(.snappy(duration: 0.15)) { activityExpanded.toggle() } } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(activityExpanded ? 90 : 0))
+                        .font(.caption.weight(.semibold))
+                        .frame(width: 10)
+                        .foregroundStyle(.secondary)
+                    SectionTitle("Activity")
                     Spacer()
-                    Text(e.date, style: .time).font(.callout).foregroundStyle(.secondary)
+                    Text("\(model.snapshot.forwarded) forwarded · \(model.snapshot.rejected) not delivered")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(activityExpanded ? "Hide recent activity" : "Show recent activity")
+            if activityExpanded {
+                let events = model.snapshot.events.filter { $0.kind != .info }.prefix(5)
+                if events.isEmpty {
+                    Text("Nothing yet.").foregroundStyle(.secondary).padding(.leading, 14)
+                }
+                ForEach(Array(events)) { e in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: icon(e.kind)).foregroundStyle(color(e.kind)).font(.callout)
+                        Text(e.text).font(.callout).lineLimit(2)
+                        Spacer()
+                        Text(e.date, style: .time).font(.callout).foregroundStyle(.secondary)
+                    }
+                    .padding(.leading, 14)
                 }
             }
         }
@@ -304,6 +330,8 @@ struct ProfileRow: View {
     let account: AccountInfo?
     let photo: NSImage?
     let status: ProfileStatus
+    var hasDesktop = true
+    var hasCode = true
     let sessions: Int
     let openDesktop: () -> Void
     let openTerminal: () -> Void
@@ -329,11 +357,13 @@ struct ProfileRow: View {
                 Button(action: openDesktop) {
                     Image(systemName: status.desktopRunning ? "macwindow.on.rectangle" : "macwindow")
                 }
-                .help(status.desktopRunning ? "Bring Claude \(profile.displayName) to the front" : "Open Claude Desktop (\(profile.displayName))")
+                .help(!hasDesktop ? "Claude Desktop isn't installed" : status.desktopRunning ? "Bring Claude \(profile.displayName) to the front" : "Open Claude Desktop (\(profile.displayName))")
+                .disabled(!hasDesktop)
             }
             if profile.code != nil {
                 Button(action: openTerminal) { Image(systemName: "terminal") }
-                    .help("Open Claude Code in Terminal (\(profile.displayName))")
+                    .help(hasCode ? "Open Claude Code in Terminal (\(profile.displayName))" : "Claude Code isn't installed")
+                    .disabled(!hasCode)
             }
         }
         .buttonStyle(.borderless)
@@ -341,10 +371,11 @@ struct ProfileRow: View {
 
     private var subtitle: String {
         var parts: [String] = []
-        if profile.desktop != nil {
+        if profile.isDefault && !hasDesktop && !hasCode { return "Claude not installed" }
+        if profile.desktop != nil && hasDesktop {
             parts.append(status.desktopRunning ? (status.desktopSignedIn ? "Desktop open" : "Desktop open, not signed in") : "Desktop")
         }
-        if profile.code != nil { parts.append(sessions == 1 ? "1 Code session" : "\(sessions) Code sessions") }
+        if profile.code != nil && hasCode { parts.append(sessions == 1 ? "1 Code session" : "\(sessions) Code sessions") }
         return parts.joined(separator: " · ")
     }
 }
