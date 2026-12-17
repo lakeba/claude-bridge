@@ -208,6 +208,19 @@ public enum SessionMover {
         return ProfileManager.run("/usr/bin/open", ["-a", appPath, link.absoluteString]).status == 0
     }
 
+    /// Lists a session in a profile's Claude for Mac that isn't running (it reads the record when it starts).
+    @discardableResult
+    public static func addRecord(cliSessionId: String, history: String, title: String, to target: ClaudeProfile, now: Date = Date()) -> String? {
+        guard var o = newRecord(cliSessionId: cliSessionId, history: history), let folder = recordFolder(in: target) else { return nil }
+        let id = "local_\(UUID().uuidString.lowercased())"
+        let ms = Int(now.timeIntervalSince1970 * 1000)
+        o["sessionId"] = id; o["title"] = title; o["titleSource"] = "user"
+        o["createdAt"] = ms; o["lastActivityAt"] = ms; o["lastFocusedAt"] = ms
+        let path = "\(folder)/\(id).json"
+        guard let data = try? JSONSerialization.data(withJSONObject: o), (try? data.write(to: URL(fileURLWithPath: path))) != nil else { return nil }
+        return path
+    }
+
     /// A minimal record for a terminal session going into Claude for Mac.
     static func newRecord(cliSessionId: String, history: String) -> [String: Any]? {
         guard let cwd = firstCwd(history) else { return nil }

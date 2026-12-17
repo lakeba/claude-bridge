@@ -2,6 +2,8 @@
 project_id = "claude-bridge"
 
 [auth]
+# Each Claude Bridge signs in anonymously for the relay (no account needed).
+enable_anonymous_sign_ins = true
 site_url = "https://github.com/lakeba/claude-bridge"
 additional_redirect_urls = ["claudebridge://auth-callback"]
 

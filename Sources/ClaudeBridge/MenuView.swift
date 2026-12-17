@@ -161,6 +161,7 @@ struct MenuView: View {
             // zero: size it to its measured content (up to 340 pt) or the list disappears.
             .frame(height: min(340, listHeight))
             .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
+            ForEach(model.relay.paired) { m in pairedMacGroup(m) }
             Text("From an allowed session, message \"\(model.config.bridgeName)\" with \"@Session name: text\".")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -210,6 +211,55 @@ struct MenuView: View {
     }
 
     @State private var showAllIdle: Set<String> = []
+
+    /// Sessions on a paired Mac, each with Bring Here.
+    @ViewBuilder private func pairedMacGroup(_ m: PairedMac) -> some View {
+        let all = model.relay.remoteSessions[m.pairID] ?? []
+        let active = all.filter { $0.state != "inactive" }
+        let inactive = all.filter { $0.state == "inactive" }
+        let key = "peer-" + m.pairID
+        let open = inactiveExpandedIDs.split(separator: "\n").contains { $0 == key }
+        HStack(spacing: 4) {
+            Image(systemName: "laptopcomputer").font(.caption).frame(width: 10)
+            Text(m.peerName).fontWeight(.medium)
+            Spacer()
+            Circle().fill(model.relay.isOnline(m) ? Color.green : Color.secondary).frame(width: 6, height: 6)
+            Text(model.relay.isOnline(m) ? "online" : "offline").font(.callout)
+        }
+        .foregroundStyle(.secondary).padding(.top, 6)
+        .onAppear { model.relay.refreshRemoteSessions() }
+        if all.isEmpty {
+            Text(model.relay.isOnline(m) ? "Asking for its sessions…" : "It needs to be awake with Claude Bridge running.")
+                .font(.callout).foregroundStyle(.secondary).padding(.leading, 14)
+        }
+        ForEach(active) { s in remoteRow(s, m) }
+        if !inactive.isEmpty {
+            Button {
+                var set = Set(inactiveExpandedIDs.split(separator: "\n").map(String.init))
+                if open { set.remove(key) } else { set.insert(key) }
+                inactiveExpandedIDs = set.sorted().joined(separator: "\n")
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right").rotationEffect(.degrees(open ? 90 : 0)).font(.caption2.weight(.semibold)).frame(width: 10)
+                    Text("Inactive sessions"); Text("\(inactive.count)").foregroundStyle(.tertiary); Spacer()
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary).font(.callout).padding(.leading, 14)
+            if open { ForEach(inactive.prefix(10)) { s in remoteRow(s, m).padding(.leading, 12) } }
+        }
+    }
+
+    private func remoteRow(_ s: RemoteSession, _ m: PairedMac) -> some View {
+        HStack(spacing: 6) {
+            if s.state == "inactive" { Circle().stroke(Color.secondary, lineWidth: 1).frame(width: 6, height: 6) }
+            else { Circle().fill(s.state == "busy" ? Color.orange : Color.green).frame(width: 6, height: 6) }
+            Text(s.title).lineLimit(1).truncationMode(.middle).foregroundStyle(s.state == "inactive" ? .secondary : .primary)
+            if s.state == "busy" { Text("working").font(.caption).foregroundStyle(.secondary) }
+            Spacer()
+            Button("Bring Here…") { model.openBring(s, from: m) }.controlSize(.small)
+        }
+        .padding(.leading, 14)
+    }
     /// Account groups whose inactive sessions are shown.
     @AppStorage("inactiveExpanded") private var inactiveExpandedIDs = ""
 

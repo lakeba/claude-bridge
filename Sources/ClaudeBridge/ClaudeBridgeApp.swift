@@ -81,6 +81,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sigterm = src
     }
 
+    /// claudebridge://pair/… (and the https pairing page, once there is one) opens the pairing window.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where model.relay.handle(url: url) { model.openJoin() }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         model.shutdown()
     }

@@ -24,6 +24,7 @@ final class AppModel {
     var claudeCLIInstalled = true
     var claudeInstalled: Bool { claudeAppInstalled || claudeCLIInstalled }
     let updater = Updater()
+    let relay = RelayService()
     let account = AccountService()
     /// Replies already seen in the Messages window.
     var readInboxCount = 0
@@ -55,8 +56,10 @@ final class AppModel {
         service = BridgeService(config: config) { [weak self] snap in
             Task { @MainActor in self?.receive(snap) }
         }
+        relay.model = self
         guard startBridge else { return }
         service.start()
+        if relay.isConfigured && !relay.paired.isEmpty { relay.start() }
         updater.beforeInstall = { [weak self] in self?.shutdown() }
         updater.start()
         account.start()
