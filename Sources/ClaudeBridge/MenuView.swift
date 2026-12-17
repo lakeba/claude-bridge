@@ -139,8 +139,7 @@ struct MenuView: View {
                 Text("Allowed").font(.callout).foregroundStyle(.secondary)
             }
             // Smaller groups first, so a long list never pushes another account out of sight.
-            let accounts = model.config.accounts.filter { $0.enabled && !model.sessions(in: $0).isEmpty }
-            let inactive = model.config.accounts.filter { $0.enabled && !model.idleSidebarSessions(in: $0).isEmpty }
+            let accounts = model.config.accounts.filter { $0.enabled && (!model.sessions(in: $0).isEmpty || !model.idleSidebarSessions(in: $0).isEmpty) }
                 .sorted { model.sessions(in: $0).count < model.sessions(in: $1).count }
             if accounts.isEmpty {
                 Text("No Claude Code sessions are running.").foregroundStyle(.secondary)
@@ -150,8 +149,8 @@ struct MenuView: View {
                     ForEach(accounts) { account in
                         accountHeader(account)
                         ForEach(visibleSessions(account)) { s in sessionRow(s) }
+                        if isExpanded(account) { inactiveRow(account) }
                     }
-                    if !inactive.isEmpty { inactiveSection(inactive) }
                 }
                 .padding(.trailing, 4)
                 .background(GeometryReader { g in
@@ -211,28 +210,31 @@ struct MenuView: View {
     }
 
     @State private var showAllIdle: Set<String> = []
-    @AppStorage("inactiveExpanded") private var inactiveExpanded = false
+    /// Account groups whose inactive sessions are shown.
+    @AppStorage("inactiveExpanded") private var inactiveExpandedIDs = ""
 
-    /// One collapsed row at the end: sessions in each Claude's sidebar that aren't running.
-    @ViewBuilder private func inactiveSection(_ accounts: [AccountConfig]) -> some View {
-        let total = accounts.reduce(0) { $0 + model.idleSidebarSessions(in: $1).count }
-        Button { withAnimation(.snappy(duration: 0.15)) { inactiveExpanded.toggle() } } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.right").rotationEffect(.degrees(inactiveExpanded ? 90 : 0))
-                    .font(.caption.weight(.semibold)).frame(width: 10)
-                Text("Inactive sessions").fontWeight(.medium)
-                Text("\(total)").foregroundStyle(.secondary)
-                Spacer()
+    /// The last row of an account group: its sidebar sessions that aren't running, collapsed.
+    @ViewBuilder private func inactiveRow(_ a: AccountConfig) -> some View {
+        let idle = model.idleSidebarSessions(in: a).count
+        if idle > 0 {
+            let open = inactiveExpandedIDs.split(separator: "\n").contains { $0 == a.id }
+            Button {
+                var set = Set(inactiveExpandedIDs.split(separator: "\n").map(String.init))
+                if open { set.remove(a.id) } else { set.insert(a.id) }
+                withAnimation(.snappy(duration: 0.15)) { inactiveExpandedIDs = set.sorted().joined(separator: "\n") }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right").rotationEffect(.degrees(open ? 90 : 0))
+                        .font(.caption2.weight(.semibold)).frame(width: 10)
+                    Text("Inactive sessions")
+                    Text("\(idle)").foregroundStyle(.tertiary)
+                    Spacer()
+                }
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 6)
-        .help("Sessions in Claude's sidebar that aren't running. Click one to open it.")
-        if inactiveExpanded {
-            ForEach(accounts) { a in
-                Text(ProfileNaming.titleCase(a.label)).font(.callout).foregroundStyle(.secondary).padding(.leading, 14).padding(.top, 2)
-                idleRows(a)
-            }
+            .buttonStyle(.plain).foregroundStyle(.secondary).font(.callout).padding(.leading, 14)
+            .help("Sessions in Claude's sidebar that aren't running. Click one to open it.")
+            if open { idleRows(a).padding(.leading, 12) }
         }
     }
 
