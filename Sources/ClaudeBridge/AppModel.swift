@@ -45,6 +45,15 @@ final class AppModel {
         updater.start()
         account.onPlanChange = { [weak self] in self?.applyPlan() }
         account.start()
+        // React right away when an app starts, so a profile opened from the wrong Dock tile is
+        // caught before it is used (the 10-second refresh is the fallback).
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(800))
+                self?.refreshProfiles()
+            }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshProfiles() }
         }
@@ -106,6 +115,7 @@ final class AppModel {
             st[p.id] = s
         }
         statuses = st
+        fixWrongAccountCopies()
         // Keep each profile's own copy of Claude current (not while it runs).
         if Date().timeIntervalSince(lastCopyCheck) > 600 {
             lastCopyCheck = Date()
@@ -180,6 +190,39 @@ final class AppModel {
                 ? ["Colour set. Quit and reopen Claude \(p.displayName) to see it in the Dock."] : ["Colour set."]
         } catch { lastError = "\(error)" }
         refreshProfiles()
+    }
+
+    // MARK: - Wrong-account copies
+
+    /// Quit and reopen, through its launcher, a profile's copy of Claude that started without its
+    /// profile (from the running window's Dock tile, Spotlight or a self-relaunch), so it opens on
+    /// the right account. Only within a minute of its start, so a window in use is never closed.
+    var autoFixWrongAccount: Bool = UserDefaults.standard.object(forKey: "autoFixWrongAccount") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoFixWrongAccount, forKey: "autoFixWrongAccount") }
+    }
+    @ObservationIgnored private var fixing: Set<Int32> = []
+
+    private func fixWrongAccountCopies() {
+        guard autoFixWrongAccount else { return }
+        for inst in instances where inst.wrongAccountCopyOf != nil && !fixing.contains(inst.pid) {
+            guard let p = profiles.first(where: { $0.id == inst.wrongAccountCopyOf }),
+                  let app = NSRunningApplication(processIdentifier: inst.pid),
+                  let launched = app.launchDate, Date().timeIntervalSince(launched) < 60 else { continue }
+            fixing.insert(inst.pid)
+            lastNotes = ["Claude \(p.displayName) was opened without its profile. Reopening it on the right account…"]
+            app.terminate()   // a normal quit, as ⌘Q
+            Task { @MainActor in
+                for _ in 0..<40 where !app.isTerminated { try? await Task.sleep(for: .milliseconds(250)) }
+                self.fixing.remove(inst.pid)
+                guard app.isTerminated else {
+                    self.lastError = "Claude \(p.displayName) is open on the Default account and did not quit. Quit it, then open the profile from Claude Bridge."
+                    return
+                }
+                do { try ProfileManager.openDesktop(p) } catch { self.lastError = "\(error)" }
+                self.lastNotes = ["Reopened Claude \(p.displayName) on its own account."]
+                self.refreshProfiles()
+            }
+        }
     }
 
     func adoptCopy(_ p: ClaudeProfile) {

@@ -26,6 +26,13 @@ struct GeneralTab: View {
             Section {
                 Toggle("Open Claude Bridge at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 Toggle("Bridge on", isOn: Binding(get: { model.config.enabled }, set: { model.setEnabled($0) }))
+                Toggle(isOn: Binding(get: { model.autoFixWrongAccount }, set: { model.autoFixWrongAccount = $0 })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reopen profiles opened from the wrong Dock icon")
+                        Text("If a profile's Claude starts without its profile (and so on the Default account), quit it within a minute and reopen it on the right account.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             Section("Updates") {
                 Toggle("Check for updates automatically", isOn: Binding(get: { model.updater.autoCheck }, set: { model.updater.autoCheck = $0 }))
