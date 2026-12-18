@@ -165,7 +165,7 @@ impl Inner {
             Status::Off
         } else if accounts.len() < 2 {
             self.teardown();
-            Status::Waiting("Waiting for a second account.".into())
+            Status::Waiting(if self.config.accounts.iter().filter(|a| a.enabled).count() < 2 { "Waiting for a second account." } else { "Open Claude Code once in each account." }.into())
         } else if self.config.pause_on_unknown_version && !self.snap.untrusted.is_empty() {
             let v = self.snap.untrusted.join(", ");
             if !matches!(self.snap.status, Status::Paused(_)) { self.note("warning", format!("Paused: Claude Code {v} hasn't been tested with the bridge.")); }

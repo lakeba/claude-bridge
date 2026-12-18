@@ -152,8 +152,11 @@ pub fn pid_domain() -> String {
 /// Where Claude Code puts its sockets when no session is there to show it (Linux only).
 pub fn default_socket_dir() -> PathBuf {
     #[cfg(target_os = "linux")]
-    // SAFETY: getuid has no failure modes.
-    return PathBuf::from(format!("/tmp/cc-socks-{}", unsafe { libc::getuid() }));
+    return match std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_dir()) {
+        Some(d) => d.join("cc-socks"),
+        // SAFETY: getuid has no failure modes.
+        None => PathBuf::from(format!("/tmp/cc-socks-{}", unsafe { libc::getuid() })),
+    };
     #[cfg(not(target_os = "linux"))]
     PathBuf::from("/tmp/cc-socks")
 }
