@@ -22,7 +22,21 @@ Requires macOS 14 or later and Xcode (or the Swift toolchain).
 scripts/build-app.sh --install
 ```
 
-This builds `build.noindex/Claude Bridge.app`, signs it ad hoc, copies it to `~/Applications` and opens it. After that, the app updates itself (see [Updates](#updates)). The icon appears in the menu bar; there is no Dock icon. Turn on **Settings → General → Open Claude Bridge at login** to keep it running.
+This builds `build.noindex/Claude Bridge.app`, signs it, copies it to `~/Applications` and opens it. After that, the app updates itself (see [Updates](#updates)). The icon appears in the menu bar; there is no Dock icon.
+
+### First launch
+
+The first time Claude Bridge opens, a **welcome window** explains where it lives (the icon in the menu bar, at the top right of the screen) and lists the next steps, each ticked off once it's done:
+
+1. **Install Claude**: Claude for Mac, Claude Code, or both. **Get Claude…** opens the download page.
+2. **Add your other Claude account**: **New Profile…** opens the New Profile window. With two profiles, their Claude Code sessions can talk to each other.
+3. **Pair your other Mac** (optional): **Invite a Mac…** makes a pairing link (see [Bring a session from another Mac](#bring-a-session-from-another-mac)).
+
+<p align="center"><img src="welcome.png" width="360" alt="The welcome window"></p>
+
+On that first launch Claude Bridge also turns on **Open Claude Bridge at login** (when it runs from `/Applications`), so it's there after a restart. Untick it in the welcome window or in Settings → General. The welcome window shows only once; reopen it from **Settings → About → Show Welcome…**.
+
+Until there are two profiles, the menu says *Waiting for a second account* and offers **New Profile…** at the top.
 
 
 With Homebrew (Homebrew asks you to trust a third-party tap once):
@@ -139,6 +153,25 @@ What happens on disk: the conversation's history file (and its subagents) is cop
 
 What carries over: the conversation, its files and tool results. What doesn't: the old account's tools and connectors, and Claude's earlier private reasoning (current models tie it to the account that produced it).
 
+## Bring a session from another Mac
+
+Pair two Macs once, then bring a Claude Code session from one to the other with its conversation and project.
+
+**Pairing.** On the Mac that has the sessions, choose **Invite a Mac…** (in the welcome window, or Settings → Paired Macs). It makes a link that works once and expires in 15 minutes; send it only to yourself, for example with Messages or Mail.
+1. Open the link on the other Mac. It opens Claude Bridge there.
+2. On the first Mac, click **Allow**. You can also let the other Mac bring sessions from this one while you're away.
+3. The first Mac shows a six-digit code. Type it on the other Mac; it pairs as soon as the sixth digit is right.
+
+**Bringing a session.** The paired Mac's sessions appear in the menu, under its name, each with **Bring Here…**. The window shows what comes across:
+- the conversation and its subagents, with folder paths updated for this Mac;
+- the project: git branch and uncommitted changes, into a folder you choose;
+- secret files such as `.env` only if you tick them;
+- which profile's Claude opens it, and roughly how many tokens the first reply there re-reads.
+
+You can also stop the session on the other Mac once it's idle; it is archived there when that Claude next closes.
+
+**Security.** Everything is encrypted on the Mac before it leaves it (X25519 key agreement and AES-GCM). The relay only ever holds encrypted data, device names and times. Each Mac's identity key stays in its login keychain. A Mac that has never been paired doesn't contact the relay. Settings → Paired Macs lists paired Macs and removes them.
+
 ## Session notifications
 
 Claude for Mac's own notifications can't tell its copies apart: every profile's Claude shares one app id, so macOS opens whichever it picks when you click. Claude Bridge sends its own instead (Settings → Notifications):
@@ -189,7 +222,7 @@ Settings → General → Updates turns automatic checks and automatic installs o
 scripts/release.sh 0.3.0 "What changed"
 ```
 
-This runs the tests, sets the version, builds the app, zips it, and signs the zip with the release key. The private key is in the login Keychain as "Claude Bridge release key"; create it with `swift scripts/release-key.swift ensure`. It then commits, tags, pushes and creates the GitHub release with the zip and its `.sig`. Back up that Keychain item: without it, no new release can be signed for installed copies.
+This runs the tests, sets the version, builds, signs and notarizes the app and the DMG, zips the app, and signs the zip with the release key. The private key is in the login Keychain as "Claude Bridge release key"; create it with `swift scripts/release-key.swift ensure`. It then writes the Sparkle `appcast.xml`, commits, tags, pushes, creates the GitHub release with the zip, its `.sig`, the DMG and the appcast, and updates the Homebrew cask. It stops if the notarization profile doesn't work. Back up that Keychain item: without it, no new release can be signed for installed copies.
 
 Releases are signed with the maintainer's Developer ID Application certificate and notarized (see Public download below). Without that certificate, `build-app.sh` falls back to an Apple Development certificate or an ad hoc signature, which only suit your own Macs.
 
@@ -247,7 +280,7 @@ H=$(mktemp -d); CB_INTEGRATION=1 CFFIXED_USER_HOME=$H XDG_CONFIG_HOME=$H/.config
 
 Layout:
 - `Sources/BridgeCore/`: bridge engine (registry, sockets, message format, router, service) and the profile manager (`Profiles/`).
-- `Sources/ClaudeBridge/`: the SwiftUI app (menu bar extra, Settings, New Profile window).
+- `Sources/ClaudeBridge/`: the SwiftUI app (menu bar extra, Settings, welcome and New Profile windows).
 - `scripts/build-app.sh`: bundles, signs and optionally installs the app.
 - `scripts/make-icon.swift`: draws `Resources/AppIcon.icns` and `docs/icon.png`.
 - `scripts/release.sh`, `scripts/release-key.swift`: releases and their signing key.
