@@ -141,6 +141,7 @@ You stay in charge: sessions only talk if **you** tick them as allowed, and Clau
 | 🔒 **Safe by default** | Per-account allow lists, rate limits, loop protection, a version guard, and logs that record who talked to whom, never what was said. |
 | 📊 **Usage** | What Claude Code used in each account, by day, project and model, priced at API rates, with weekly budgets that notify you and a CSV export. |
 | ↔️ **Move sessions** | Continue a Claude Code session in another account to spread spending: it appears in that account's Claude for Mac or opens in Terminal, with a cost estimate first. |
+| 🧩 **Plugins side by side** | Every profile's Claude Code plugins in one window: drag one across to copy or update it, with undo. Or let a profile follow another and stay in step. Plugins that run code ask first. |
 | 🧹 **Clean up** | Archive or delete old scheduled-task runs, empty, broken and unused sessions from each Claude's Code sidebar. |
 | 🩺 **Doctor** | One window checks Claude, every profile, the bridge and updates, fixes the common problems with one click, and copies a report for an issue. |
 | 🤝 **claude-multiprofile compatible** | Shares its files with [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile): profiles made in either tool work in both. |
