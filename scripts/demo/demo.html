@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude Bridge demo</title>
+<!-- The demo video's source. Open it in a browser to watch; scripts/demo/render.cjs turns it into
+     website/assets/demo.mp4. Every account, session and folder in it is made up. -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;
+  font:24px/1.4 Inter,system-ui,sans-serif;color:#1d1d1f;background:linear-gradient(140deg,#efc2a3,#c9643c 48%,#5e2914)}
+.layer{position:absolute;inset:0;opacity:0}
+.grain{position:absolute;inset:0;background:radial-gradient(circle at 75% 20%,rgba(255,255,255,.22),transparent 55%),radial-gradient(circle at 10% 90%,rgba(0,0,0,.25),transparent 50%)}
+/* menu bar */
+.menubar{position:absolute;left:0;right:0;top:0;height:38px;display:flex;align-items:center;justify-content:flex-end;gap:26px;padding:0 26px;
+  background:rgba(255,255,255,.18);backdrop-filter:blur(20px);color:#fff;font:500 19px Inter,system-ui;opacity:0}
+.cbicon{display:flex;align-items:center;gap:7px;padding:3px 10px;border-radius:7px}
+.cbicon i{width:9px;height:9px;border-radius:50%;display:inline-block}
+/* captions */
+.cap{position:absolute;left:0;right:0;bottom:70px;text-align:center;opacity:0;pointer-events:none}
+.cap span{display:inline-block;background:rgba(20,12,8,.78);color:#fff;font:600 44px "Space Grotesk",Inter,sans-serif;letter-spacing:-.01em;padding:16px 34px;border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+/* windows */
+.win{position:absolute;background:#fbfbfd;border-radius:16px;box-shadow:0 30px 90px rgba(40,15,5,.45),0 0 0 1px rgba(0,0,0,.08);overflow:hidden}
+.tb{height:46px;display:flex;align-items:center;gap:9px;padding:0 18px;background:#ececef;border-bottom:1px solid #dcdce0;font:600 18px Inter;color:#4a4a50}
+.tb i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.tb i:nth-child(1){background:#ff5f57}.tb i:nth-child(2){background:#febc2e}.tb i:nth-child(3){background:#28c840}
+.tb b{flex:1;text-align:center;margin-right:60px;font-weight:600}
+.dark{background:#1c1a19;color:#ece6e1}
+.dark .tb{background:#2a2725;border-color:#3a3532;color:#cfc6bf}
+/* menu panel */
+.panel{position:absolute;right:30px;top:48px;width:520px;background:rgba(246,246,248,.97);border-radius:16px;padding:10px 0;
+  font:20px/1.35 Inter,system-ui;box-shadow:0 22px 60px rgba(0,0,0,.35);transform-origin:100% 0;opacity:0;zoom:1.3;right:23px;top:37px}
+.panel .h{display:flex;justify-content:space-between;color:#6e6e73;font-size:15px;font-weight:600;padding:10px 20px 4px}
+.panel .it{position:relative;display:flex;align-items:center;gap:12px;padding:7px 20px;min-height:40px}
+.panel .hl{position:absolute;left:8px;right:8px;top:0;bottom:0;background:#0a7aff;border-radius:8px;opacity:0}
+.panel .it > *:not(.hl){position:relative}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:700;flex:none}
+.dot{width:11px;height:11px;border-radius:50%;flex:none}
+.panel .sub{font-size:16px;color:#6e6e73}
+.panel .r{margin-left:auto;font-size:16px;color:#6e6e73}
+.panel .sep{border-top:1px solid #d2d2d7;margin:8px 16px}
+.pill{font-size:14px;padding:1px 9px;border-radius:999px;background:#e1ecff;color:#0a4fb3}
+.toast{position:absolute;right:30px;top:60px;width:520px;background:rgba(255,255,255,.97);border-radius:18px;padding:16px 18px;display:flex;gap:16px;
+  font:19px/1.35 Inter,system-ui;box-shadow:0 16px 44px rgba(0,0,0,.3);opacity:0}
+.toast img{width:46px;height:46px;border-radius:10px}
+.toast b{display:block}
+/* cursor */
+#cursor{position:absolute;left:0;top:0;width:34px;height:34px;opacity:0;z-index:50;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+#click{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:3px solid #fff;opacity:0;z-index:49}
+/* terminals */
+.term{font:21px/1.55 "JetBrains Mono",ui-monospace,monospace;padding:22px 26px;white-space:pre-wrap}
+.term .p{color:#f09a74}.term .m{color:#9f958e}.term .g{color:#5fd38d}.term .b{color:#8cc2ff}
+.packet{position:absolute;width:70px;height:70px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 10px rgba(255,255,255,.25),0 0 40px #fff;opacity:0}
+/* generic */
+.card{background:#fff;border:1px solid #e6e1dd;border-radius:16px;padding:22px 24px}
+.bar{height:14px;border-radius:7px;background:#ece7e3;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px}
+.btn{display:inline-block;background:#c9643c;color:#fff;font:600 22px Inter;padding:13px 34px;border-radius:12px}
+.step{display:flex;align-items:center;gap:16px;font-size:24px;padding:9px 0;color:#86868b}
+.step .ck{width:34px;height:34px;border-radius:50%;border:2px solid #d2d2d7;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:700;flex:none}
+.box{width:78px;height:96px;border-radius:14px;border:2px solid #d2d2d7;background:#fff;display:grid;place-items:center;font:600 50px "Space Grotesk";color:#1d1d1f}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0;letter-spacing:-.02em}
+code{font-family:"JetBrains Mono",monospace}
+</style>
+</head>
+<body>
+<div id="stage">
+ <div class="grain"></div>
+
+ <!-- 1 · Title -->
+ <div class="layer" id="s1" style="display:grid;place-items:center;text-align:center;color:#fff">
+  <div>
+   <img id="s1icon" src="../../website/assets/icon.png" style="width:190px;height:190px;border-radius:42px;box-shadow:0 30px 80px rgba(60,20,5,.45)">
+   <h1 style="font-size:130px;margin-top:40px">Claude Bridge</h1>
+   <div id="s1tag" style="font:500 46px Inter;opacity:.92;margin-top:14px">Every Claude account, one team.</div>
+  </div>
+ </div>
+
+ <!-- 2 · The problem -->
+ <div class="layer" id="s2">
+  <div class="win" id="w2a" style="left:150px;top:150px;width:760px;height:640px">
+   <div class="tb"><i></i><i></i><i></i><b>Claude · Work</b></div>
+   <div style="display:flex;height:100%">
+    <div style="width:250px;background:#f3efec;padding:20px;font-size:19px;color:#57514d;line-height:2.1">
+     <div style="font-weight:700;color:#1d1d1f">Code</div>Release plan<br>Checkout redesign<br>Payments API<br>Test runner</div>
+    <div style="flex:1;padding:30px;font-size:21px;color:#57514d">
+     <div class="card" style="margin-bottom:18px">Write the release plan for 2.4</div>
+     <div style="line-height:1.6">I need the new API rate limits. They're in the <b>Personal</b> account's session…</div>
+    </div>
+   </div>
+  </div>
+  <div class="win" id="w2b" style="left:1010px;top:150px;width:760px;height:640px">
+   <div class="tb"><i></i><i></i><i></i><b>Claude · Personal</b></div>
+   <div style="display:flex;height:100%">
+    <div style="width:250px;background:#eef3f9;padding:20px;font-size:19px;color:#57514d;line-height:2.1">
+     <div style="font-weight:700;color:#1d1d1f">Code</div>API research<br>Blog drafts<br>Home server</div>
+    <div style="flex:1;padding:30px;font-size:21px;color:#57514d">
+     <div class="card" style="margin-bottom:18px">Read the new API docs</div>
+     <div style="line-height:1.6">Rate limits: 600 requests a minute…</div>
+    </div>
+   </div>
+  </div>
+  <div id="wall" style="position:absolute;left:958px;top:120px;width:4px;height:700px;background:repeating-linear-gradient(#fff 0 18px,transparent 18px 32px);opacity:0"></div>
+  <div id="wallx" style="position:absolute;left:922px;top:430px;width:76px;height:76px;border-radius:50%;background:#fff;color:#c9643c;display:grid;place-items:center;font:700 44px Inter;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0">✕</div>
+ </div>
+
+ <!-- 3 · The menu -->
+ <div class="layer" id="s3">
+  <div class="panel" id="panel">
+   <div class="h"><span>Profiles</span></div>
+   <div class="it" id="r1"><span class="hl"></span><span class="av" style="background:#8e8e93">W</span><div><div>Work</div><div class="sub">Open · 3 running · $4.20 today</div></div></div>
+   <div class="it"><span class="hl"></span><span class="av" style="background:#378ADD">P</span><div><div>Personal</div><div class="sub">Open · 2 running · $1.85 today</div></div></div>
+   <div class="it"><span class="hl"></span><span class="av" style="background:#3fb26b">C</span><div><div>Client</div><div class="sub">Open · 1 running</div></div></div>
+   <div class="sep"></div>
+   <div class="h"><span>Sessions</span><span>Allowed</span></div>
+   <div class="it" id="r2"><span class="hl"></span><span class="dot" style="background:#34c759"></span><span>Lead · release plan</span><span class="r">☑</span></div>
+   <div class="it"><span class="hl"></span><span class="dot" style="background:#ff9f0a"></span>API research<span class="r">☑</span></div>
+   <div class="it"><span class="hl"></span><span class="dot" style="background:#34c759"></span>Checkout redesign <span class="pill">Work</span><span class="r">☐</span></div>
+   <div class="it"><span class="hl"></span><span class="dot" style="background:#34c759"></span>Test runner<span class="r">☑</span></div>
+   <div class="it"><span class="hl"></span><span class="m" style="color:#86868b">Inactive sessions ›</span></div>
+   <div class="sep"></div>
+   <div class="h"><span>Office Mac</span><span style="color:#2fa84f">● online</span></div>
+   <div class="it" id="r3"><span class="hl"></span><span class="dot" style="background:#34c759"></span><span>Data pipeline</span><span class="r">Bring Here…</span></div>
+   <div class="sep"></div>
+   <div class="it"><span class="hl"></span>Usage…</div><div class="it"><span class="hl"></span>Doctor…</div>
+  </div>
+  <div class="toast" id="toast3" style="right:740px"><img src="../../website/assets/icon.png"><div><b>API research finished</b>Personal · api-docs · worked 6 min</div></div>
+ </div>
+
+ <!-- 4 · Sessions talk -->
+ <div class="layer" id="s4">
+  <div class="win dark" style="left:110px;top:130px;width:800px;height:640px">
+   <div class="tb"><i></i><i></i><i></i><b>Claude · Work — Lead · release plan</b></div>
+   <div class="term" id="t4a"></div>
+  </div>
+  <div class="win dark" style="left:1010px;top:130px;width:800px;height:640px">
+   <div class="tb"><i></i><i></i><i></i><b>Claude · Personal — API research</b></div>
+   <div class="term" id="t4b"></div>
+  </div>
+  <div id="hub" style="position:absolute;left:910px;top:400px;width:100px;height:100px;border-radius:26px;background:#fff;display:grid;place-items:center;box-shadow:0 14px 40px rgba(0,0,0,.35)">
+   <svg width="58" height="50" viewBox="0 0 28 24" fill="none" stroke="#c9643c" stroke-width="2.4"><circle cx="5" cy="5" r="3"/><circle cx="23" cy="5" r="3"/><circle cx="14" cy="20" r="3"/><path d="M8 5h12M6.5 7.5l6 10M21.5 7.5l-6 10"/></svg></div>
+  <div class="packet" id="pk1">✉️</div>
+  <div class="packet" id="pk2">✉️</div>
+ </div>
+
+ <!-- 5 · Move a session -->
+ <div class="layer" id="s5">
+  <div class="win" style="left:360px;top:110px;width:1200px;height:720px">
+   <div class="tb"><i></i><i></i><i></i><b>Move Session</b></div>
+   <div style="padding:34px 44px">
+    <div style="display:flex;align-items:baseline;gap:18px"><h2 style="font-size:40px">Checkout redesign</h2><span style="color:#86868b;font-size:22px">~/code/shop-web · 48 turns</span></div>
+    <div style="display:grid;grid-template-columns:1fr 80px 1fr;align-items:center;margin-top:28px">
+     <div class="card"><div style="color:#86868b;font-size:18px;font-weight:600">FROM</div>
+      <div style="display:flex;align-items:center;gap:12px;margin:8px 0 14px"><span class="av" style="background:#8e8e93">W</span><b style="font-size:26px">Work</b></div>
+      <div class="bar"><i style="width:92%;background:#e0613a"></i></div><div style="font-size:18px;color:#86868b;margin-top:8px">$38.60 of $42 this week · 92%</div></div>
+     <div style="text-align:center;font-size:46px;color:#c9643c">→</div>
+     <div class="card"><div style="color:#86868b;font-size:18px;font-weight:600">TO</div>
+      <div style="display:flex;align-items:center;gap:12px;margin:8px 0 14px"><span class="av" style="background:#378ADD">P</span><b style="font-size:26px">Personal</b></div>
+      <div class="bar"><i style="width:24%;background:#34c759"></i></div><div style="font-size:18px;color:#86868b;margin-top:8px">$9.80 of $40 this week · 24%</div></div>
+    </div>
+    <div style="position:relative;height:300px;margin-top:30px">
+     <div id="m5form" style="position:absolute;inset:0">
+      <div style="font-size:22px;line-height:2"><b>The original in Work:</b> ◉ Remove it now &nbsp; ○ Keep it<br><b>After the move:</b> ◉ Open it in Claude · Personal</div>
+      <div style="margin-top:30px;text-align:right"><span class="btn" id="movebtn">Move</span></div>
+     </div>
+     <div id="m5steps" style="position:absolute;inset:0;opacity:0">
+      <div class="step" id="st1"><span class="ck">✓</span>Copy the conversation and its history</div>
+      <div class="step" id="st2"><span class="ck">✓</span>Add it to Claude · Personal</div>
+      <div class="step" id="st3"><span class="ck">✓</span>Remove the original from Work</div>
+      <div class="step" id="st4"><span class="ck">✓</span>Open it where it left off</div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- 6 · Usage -->
+ <div class="layer" id="s6">
+  <div class="win" style="left:260px;top:100px;width:1400px;height:740px">
+   <div class="tb"><i></i><i></i><i></i><b>Usage</b></div>
+   <div style="padding:30px 40px">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px">
+     <div class="card"><div style="display:flex;gap:12px;align-items:center"><span class="av" style="background:#8e8e93">W</span><b>Work</b></div><div style="font:600 46px 'Space Grotesk';margin:8px 0" id="u1">$0.00</div><div class="bar"><i id="ub1" style="width:0;background:#e0613a"></i></div><div style="font-size:17px;color:#86868b;margin-top:6px">Weekly budget $42</div></div>
+     <div class="card"><div style="display:flex;gap:12px;align-items:center"><span class="av" style="background:#378ADD">P</span><b>Personal</b></div><div style="font:600 46px 'Space Grotesk';margin:8px 0" id="u2">$0.00</div><div class="bar"><i id="ub2" style="width:0;background:#378ADD"></i></div><div style="font-size:17px;color:#86868b;margin-top:6px">Weekly budget $40</div></div>
+     <div class="card"><div style="display:flex;gap:12px;align-items:center"><span class="av" style="background:#3fb26b">C</span><b>Client</b></div><div style="font:600 46px 'Space Grotesk';margin:8px 0" id="u3">$0.00</div><div class="bar"><i id="ub3" style="width:0;background:#3fb26b"></i></div><div style="font-size:17px;color:#86868b;margin-top:6px">Weekly budget $20</div></div>
+    </div>
+    <div style="display:flex;align-items:flex-end;gap:22px;height:330px;margin-top:34px;padding:0 10px;border-bottom:2px solid #e6e1dd" id="chart"></div>
+    <div style="display:flex;justify-content:space-between;color:#86868b;font-size:16px;padding:8px 10px">
+     <span>Dec 5</span><span>Dec 11</span><span>Dec 18</span></div>
+   </div>
+  </div>
+  <div class="toast" id="toast6" style="right:40px;top:60px"><img src="../../website/assets/icon.png"><div><b>Work used 90% of its weekly budget</b>$38.60 of $42 · resets Monday</div></div>
+ </div>
+
+ <!-- 7 · Another Mac -->
+ <div class="layer" id="s7">
+  <div style="position:absolute;left:170px;top:96px;color:#fff;font:600 26px Inter;opacity:.9">Office Mac</div>
+  <div style="position:absolute;left:1030px;top:96px;color:#fff;font:600 26px Inter;opacity:.9">Laptop</div>
+  <div class="win" style="left:160px;top:140px;width:740px;height:620px">
+   <div class="tb"><i></i><i></i><i></i><b>Pair a Mac</b></div>
+   <div style="padding:40px;text-align:center">
+    <div style="font-size:24px;color:#57514d">Laptop wants to pair. Check the code matches:</div>
+    <div style="display:flex;gap:12px;justify-content:center;margin:34px 0"><div class="box">4</div><div class="box">8</div><div class="box">2</div><div style="width:12px"></div><div class="box">9</div><div class="box">1</div><div class="box">3</div></div>
+    <span class="btn" id="allow">Allow</span>
+    <div id="sentnote" style="margin-top:34px;font-size:22px;color:#2f8f4f;opacity:0">↗ Sending “Data pipeline”…</div>
+   </div>
+  </div>
+  <div class="win" style="left:1020px;top:140px;width:740px;height:620px">
+   <div class="tb"><i></i><i></i><i></i><b id="t7title">Join</b></div>
+   <div style="position:relative">
+    <div id="join" style="position:absolute;left:0;right:0;padding:40px;text-align:center">
+     <div style="font-size:24px;color:#57514d">Enter the code shown on Office Mac</div>
+     <div style="display:flex;gap:12px;justify-content:center;margin:34px 0" id="jboxes"><div class="box"></div><div class="box"></div><div class="box"></div><div style="width:12px"></div><div class="box"></div><div class="box"></div><div class="box"></div></div>
+     <div id="paired" style="font:600 28px Inter;color:#2f8f4f;opacity:0">✓ Paired with Office Mac</div>
+    </div>
+    <div id="bring" style="position:absolute;left:0;right:0;padding:40px;opacity:0">
+     <h2 style="font-size:34px">Bring a session from Office Mac</h2>
+     <div class="card" style="margin-top:26px">
+      <div style="display:flex;align-items:center;gap:12px"><span class="dot" style="background:#34c759"></span><b style="font-size:26px">Data pipeline</b><span style="margin-left:auto;color:#86868b;font-size:19px">~/code/etl</span></div>
+      <div class="bar" style="margin-top:22px;height:18px"><i id="xfer" style="width:0;background:#c9643c"></i></div>
+      <div style="display:flex;justify-content:space-between;color:#86868b;font-size:18px;margin-top:10px"><span>🔒 End-to-end encrypted</span><span id="xfermb">0.0 of 14.2 MB</span></div>
+     </div>
+     <div id="arrived" style="margin-top:26px;font-size:22px;line-height:1.7;opacity:0"><b style="color:#2f8f4f">✓ Arrived.</b> Chat, commits and uncommitted changes.<br><span style="color:#86868b">Branch from-office-mac/main · paths updated for this Mac</span></div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- 8 · End -->
+ <div class="layer" id="s8" style="display:grid;place-items:center;text-align:center;color:#fff">
+  <div>
+   <img src="../../website/assets/icon.png" style="width:150px;height:150px;border-radius:34px;box-shadow:0 30px 80px rgba(60,20,5,.45)">
+   <h1 style="font-size:110px;margin-top:30px">Claude Bridge</h1>
+   <div style="font:500 38px Inter;opacity:.92;margin-top:10px">Free and open source · for macOS</div>
+   <div style="margin-top:44px"><code style="display:inline-block;background:rgba(20,12,8,.72);padding:20px 34px;border-radius:16px;font-size:34px">brew install --cask lakeba/tap/claude-bridge</code></div>
+   <div style="font:600 34px Inter;margin-top:34px">lakeba.github.io/claude-bridge</div>
+  </div>
+ </div>
+
+ <div class="menubar" id="menubar"><span>Wed 9:41</span><span class="cbicon" id="cbicon"><svg width="22" height="19" viewBox="0 0 28 24" fill="none" stroke="#fff" stroke-width="2.6"><circle cx="5" cy="5" r="3"/><circle cx="23" cy="5" r="3"/><circle cx="14" cy="20" r="3"/><path d="M8 5h12M6.5 7.5l6 10M21.5 7.5l-6 10"/></svg><i style="background:#c7c7cc"></i><i style="background:#378ADD"></i><i style="background:#3fb26b"></i></span></div>
+
+ <div class="cap" id="c2"><span>Two accounts. Two apps. Sessions that never meet.</span></div>
+ <div class="cap" id="c3" style="right:700px"><span>One menu for every Claude account</span></div>
+ <div class="cap" id="c3b" style="right:700px"><span>See what's running, and what it costs today</span></div>
+ <div class="cap" id="c4"><span>Sessions in different accounts work as one team</span></div>
+ <div class="cap" id="c5"><span>Running low? Move the session, keep the conversation</span></div>
+ <div class="cap" id="c6"><span>Know what each account spends before it runs out</span></div>
+ <div class="cap" id="c7"><span>Bring sessions home from another Mac</span></div>
+
+ <div id="click"></div>
+ <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l17 10.5-7.4 1.4L17 22l-3.2 1.4-4.3-8.2L3 20z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+</div>
+
+<script>
+const TOTAL = 62;
+const anims = [], tickers = [];
+const $ = s => document.querySelector(s);
+const ease = 'cubic-bezier(.2,.75,.2,1)';
+// One animation, from `at` for `dur` seconds; holds its end state afterwards.
+function A(sel, kf, at, dur, opts = {}) {
+  const els = typeof sel === 'string' ? document.querySelectorAll(sel) : [sel];
+  els.forEach(el => anims.push(el.animate(kf, { delay: at * 1000, duration: dur * 1000, fill: opts.fill || 'forwards', easing: opts.easing || ease })));
+}
+// Visible from `a` to `b` with fades (one animation, so before and after it is hidden).
+function span(sel, a, b, f = .5) {
+  const d = b - a;
+  A(sel, [{ opacity: 0, offset: 0 }, { opacity: 1, offset: f / d }, { opacity: 1, offset: 1 - f / d }, { opacity: 0, offset: 1 }], a, d, { fill: 'both', easing: 'linear' });
+}
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const smooth = x => x * x * (3 - 2 * x);
+
+// Scenes
+span('#s1', 0, 5.2, .6);
+A('#s1icon', [{ transform: 'scale(.6) rotate(-8deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], .2, 1.1, { fill: 'both' });
+A('#s1tag', [{ transform: 'translateY(20px)', opacity: 0 }, { transform: 'none', opacity: .92 }], 1.2, .9, { fill: 'both' });
+
+span('#s2', 5, 11.2);
+A('#w2a', [{ transform: 'translateX(-80px)' }, { transform: 'none' }], 5, 1, { fill: 'both' });
+A('#w2b', [{ transform: 'translateX(80px)' }, { transform: 'none' }], 5, 1, { fill: 'both' });
+A('#wall', [{ opacity: 0 }, { opacity: 1 }], 6.6, .6);
+A('#wallx', [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], 7, .5);
+span('#c2', 6.8, 11);
+
+span('#menubar', 11, 56.4, .4);
+span('#s3', 11, 21.2, .4);
+span('#c3', 11.6, 16.2);
+span('#c3b', 16.4, 21);
+A('#cbicon', [{ background: 'transparent' }, { background: 'rgba(255,255,255,.35)' }], 13.1, .15);
+A('#panel', [{ opacity: 0, transform: 'scale(.96) translateY(-8px)' }, { opacity: 1, transform: 'none' }], 13.2, .35);
+[['#r1', 14.3, 15.6], ['#r2', 15.9, 17.4], ['#r3', 17.7, 19.2]].forEach(([r, a, b]) => {
+  span(r + ' .hl', a, b, .15);
+  A(r, [{ color: '#1d1d1f', offset: 0 }, { color: '#fff', offset: .15 / (b - a) }, { color: '#fff', offset: 1 - .15 / (b - a) }, { color: '#1d1d1f', offset: 1 }], a, b - a, { easing: 'linear' });
+});
+document.querySelectorAll('#r1 .sub,#r3 .r').forEach(e => e.style.color = 'inherit');
+A('#toast3', [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], 18.6, .5);
+
+// Cursor path: [time, x, y]
+const path = [[11.4, 980, 620], [12.9, 1832, 19], [13.9, 1420, 131], [15.6, 1450, 443], [17.4, 1430, 776], [20.6, 1430, 776],
+  [31.0, 1250, 760], [33.2, 1453, 624], [34.0, 1453, 624], [37.5, 1560, 820], [47.0, 640, 900], [49.3, 640, 900], [50.0, 528, 451], [50.6, 528, 451], [54.5, 700, 900]];
+const clicks = [13.1, 33.6, 50.1];
+const cursorOn = [[11.4, 21], [31.4, 38], [48.6, 54]];
+tickers.push(t => {
+  const c = $('#cursor'), k = $('#click');
+  let x = path[0][1], y = path[0][2];
+  for (let i = 0; i < path.length - 1; i++) {
+    const [t0, x0, y0] = path[i], [t1, x1, y1] = path[i + 1];
+    if (t >= t0 && t <= t1) { const p = smooth(prog(t, t0, t1)); x = x0 + (x1 - x0) * p; y = y0 + (y1 - y0) * p; break; }
+    if (t > t1) { x = x1; y = y1; }
+  }
+  const on = cursorOn.some(([a, b]) => t >= a && t <= b);
+  c.style.opacity = on ? 1 : 0;
+  c.style.transform = `translate(${x - 6}px,${y - 3}px)`;
+  const ck = clicks.find(s => t >= s && t < s + .45);
+  if (ck !== undefined) { const p = prog(t, ck, ck + .45); k.style.opacity = 1 - p; k.style.left = x + 'px'; k.style.top = y + 'px'; k.style.transform = `scale(${.4 + p})`; }
+  else k.style.opacity = 0;
+});
+
+// 4 · terminals, typed by time
+span('#s4', 21, 31.2);
+span('#c4', 21.6, 30.8);
+const typed = (text, t, a, cps = 38) => text.slice(0, Math.max(0, Math.floor((t - a) * cps)));
+tickers.push(t => {
+  const L = [];
+  L.push(`<span class="m">~/code/release · Claude Code</span>\n\n`);
+  L.push(`<span class="p">&gt;</span> ` + typed('Ask API research for the new rate limits, then finish the plan.', t, 21.8));
+  if (t > 24.0) L.push(`\n\n<span class="b">● Sending to API research (Personal)\n  through Claude Bridge…</span>`);
+  if (t > 29.0) L.push(`\n\n<span class="g">← API research:</span> ` + typed('600 requests a minute, bursts of 50. Source: docs/limits.md', t, 29.0, 60));
+  if (t > 30.3) L.push(`\n\n<span class="g">✓</span> Release plan updated.`);
+  $('#t4a').innerHTML = L.join('');
+  const R = [`<span class="m">~/code/api-docs · Claude Code</span>\n\n`];
+  if (t > 25.5) R.push(`<span class="b">✉ From Lead · release plan (Work)</span>\n“What are the new rate limits?”\n\n`);
+  if (t > 26.1) R.push(`<span class="m">Reading docs/limits.md…</span>\n`);
+  if (t > 26.8) R.push(typed('600 requests a minute, bursts of 50.', t, 26.8));
+  if (t > 28.0) R.push(`\n\n<span class="g">↩ Replied to Lead</span>`);
+  $('#t4b').innerHTML = R.join('');
+});
+A('#pk1', [{ left: '420px', top: '330px', opacity: 0 }, { opacity: 1, offset: .15 }, { left: '925px', top: '415px', offset: .5 }, { opacity: 1, offset: .85 }, { left: '1430px', top: '330px', opacity: 0 }], 24.3, 1.3, { fill: 'both', easing: 'ease-in-out' });
+A('#pk2', [{ left: '1430px', top: '430px', opacity: 0 }, { opacity: 1, offset: .15 }, { left: '925px', top: '415px', offset: .5 }, { opacity: 1, offset: .85 }, { left: '420px', top: '430px', opacity: 0 }], 28.0, 1.1, { fill: 'both', easing: 'ease-in-out' });
+A('#hub', [{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 24.8, .5);
+A('#hub', [{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 28.4, .5);
+
+// 5 · move
+span('#s5', 31, 40.2);
+span('#c5', 31.6, 39.8);
+A('#movebtn', [{ filter: 'none' }, { filter: 'brightness(.8)' }, { filter: 'none' }], 33.6, .3);
+A('#m5form', [{ opacity: 1 }, { opacity: 0 }], 33.9, .3);
+A('#m5steps', [{ opacity: 0 }, { opacity: 1 }], 34.0, .3);
+['#st1', '#st2', '#st3', '#st4'].forEach((s, i) => {
+  A(s, [{ color: '#86868b' }, { color: '#1d1d1f' }], 34.4 + i * .8, .3);
+  A(s + ' .ck', [{ background: 'transparent', borderColor: '#d2d2d7' }, { background: '#34c759', borderColor: '#34c759' }], 34.6 + i * .8, .3);
+});
+
+// 6 · usage
+span('#s6', 40, 47.2);
+span('#c6', 40.6, 46.8);
+const days = [[3.1, 1.2, .4], [4.0, .8, .2], [2.2, 1.5, .5], [5.1, .6, 0], [4.4, 1.1, .3], [1.0, 2.0, .2], [.6, 1.4, 0], [3.8, .9, .6], [5.6, 1.0, .4], [4.9, .7, .2], [6.2, 1.3, .1], [5.8, .9, .5], [4.6, 1.1, .3], [4.2, 1.9, .4]];
+const chart = $('#chart');
+days.forEach(d => { const col = document.createElement('div'); col.style.cssText = 'flex:1;display:flex;flex-direction:column-reverse;height:100%';
+  [['#8e8e93', d[0]], ['#378ADD', d[1]], ['#3fb26b', d[2]]].forEach(([c, v]) => { const s = document.createElement('div'); s.style.cssText = `background:${c};height:${v * 36}px`; s.dataset.h = v * 36; col.appendChild(s); });
+  col.firstChild.style.borderRadius = '0 0 4px 4px'; chart.appendChild(col); });
+tickers.push(t => {
+  [...chart.children].forEach((col, i) => { const p = smooth(prog(t, 40.8 + i * .12, 41.6 + i * .12));
+    [...col.children].forEach(s => s.style.height = (s.dataset.h * p) + 'px'); });
+  const p = smooth(prog(t, 40.8, 42.8));
+  $('#u1').textContent = '$' + (38.6 * p).toFixed(2); $('#u2').textContent = '$' + (9.8 * p).toFixed(2); $('#u3').textContent = '$' + (3.1 * p).toFixed(2);
+  $('#ub1').style.width = 92 * p + '%'; $('#ub2').style.width = 24 * p + '%'; $('#ub3').style.width = 15 * p + '%';
+});
+A('#toast6', [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], 43.6, .5);
+
+// 7 · another Mac
+span('#s7', 47, 56.6);
+span('#c7', 47.6, 56.2);
+tickers.push(t => {
+  const digits = '482913'; const boxes = [...$('#jboxes').querySelectorAll('.box')];
+  boxes.forEach((b, i) => { const on = t > 47.8 + i * .26; b.textContent = on ? digits[i] : ''; b.style.borderColor = on ? '#c9643c' : '#d2d2d7'; });
+  const p = smooth(prog(t, 51.6, 53.4));
+  $('#xfer').style.width = p * 100 + '%'; $('#xfermb').textContent = (14.2 * p).toFixed(1) + ' of 14.2 MB';
+  $('#t7title').textContent = t > 51.0 ? 'Bring Here' : 'Join';
+});
+A('#paired', [{ opacity: 0 }, { opacity: 1 }], 50.3, .3);
+A('#allow', [{ filter: 'none' }, { filter: 'brightness(.8)' }, { filter: 'none' }], 50.1, .3);
+A('#join', [{ opacity: 1 }, { opacity: 0 }], 51.0, .3);
+A('#bring', [{ opacity: 0 }, { opacity: 1 }], 51.2, .3);
+A('#sentnote', [{ opacity: 0 }, { opacity: 1 }], 51.3, .3);
+A('#arrived', [{ opacity: 0 }, { opacity: 1 }], 53.5, .4);
+
+span('#s8', 56.4, TOTAL + 1, .7);
+
+// Seeking: the renderer calls seek(t) for each frame; a browser plays it in a loop.
+window.seek = t => { anims.forEach(a => { a.pause(); a.currentTime = t * 1000; }); tickers.forEach(f => f(t)); };
+window.TOTAL = TOTAL;
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); $('#stage').style.transform = `scale(${s})`; }
+addEventListener('resize', fit); fit();
+if (!location.search.includes('render')) {
+  const start = performance.now(), from = parseFloat(new URLSearchParams(location.search).get('t') || 0);
+  (function loop() { seek((from + (performance.now() - start) / 1000) % TOTAL); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>

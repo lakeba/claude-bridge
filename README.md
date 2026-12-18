@@ -25,6 +25,11 @@
 </p>
 
 <p align="center">
+  <a href="https://lakeba.github.io/claude-bridge/#demo"><img src="website/assets/demo-thumb.jpg" width="820" alt="Watch the one-minute demo video of Claude Bridge"></a><br>
+  <sub><a href="https://lakeba.github.io/claude-bridge/#demo">Watch the 1-minute demo</a> · <a href="website/assets/demo.mp4">download the MP4</a></sub>
+</p>
+
+<p align="center">
   <img src="docs/orchestra.gif" width="820" alt="One lead session sends tasks through Claude Bridge to Claude sessions in four accounts, and the results flow back">
 </p>
 
