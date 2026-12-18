@@ -259,7 +259,7 @@ fn add_command(command: &str, config_dir: &Path) -> std::io::Result<(String, Pat
         // This folder is on every user's PATH.
         let dir = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("Microsoft").join("WindowsApps");
         let file = dir.join(format!("{command}.cmd"));
-        let text = format!("@echo off\r\nrem Made by {}.\r\nsetlocal\r\nset \"CLAUDE_CONFIG_DIR={}\"\r\nclaude %*\r\n", crate::NAME, config_dir.display().to_string().replace('%', "%%"));
+        let text = format!("@echo off\r\nrem Made by {}.\r\nsetlocal\r\nset \"CLAUDE_CONFIG_DIR={}\"\r\ncall claude %*\r\n", crate::NAME, config_dir.display().to_string().replace('%', "%%"));
         files::write_atomic(&file, text.as_bytes(), false)?;
         return Ok(("cmd".into(), file));
     }

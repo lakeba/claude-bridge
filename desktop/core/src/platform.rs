@@ -73,7 +73,7 @@ pub fn claude_cli() -> Option<PathBuf> {
     } else {
         candidates.extend(["/usr/local/bin/claude", "/usr/bin/claude", "/opt/homebrew/bin/claude"].map(PathBuf::from));
     }
-    candidates.into_iter().find(|p| p.is_file()).or_else(|| find_in_path(exe))
+    candidates.into_iter().find(|p| p.is_file()).or_else(|| find_in_path(exe)).or_else(|| if cfg!(windows) { find_in_path("claude.cmd") } else { None })
 }
 
 /// Claude's desktop app.
