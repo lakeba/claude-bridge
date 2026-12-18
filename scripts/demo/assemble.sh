@@ -40,11 +40,13 @@ for i in "${!CUES[@]}"; do
   name="${CUES[$i]%%:*}"; t="${CUES[$i]##*:}"; n=$((i + 5)); ms=$(awk "BEGIN{print int($t*1000)}")
   INPUTS+=(-i "audio/$name.mp3"); F+="[$n:a]adelay=$ms|$ms[v$i];"; MIX+="[v$i]"
 done
-F+="${MIX}amix=inputs=${#CUES[@]}:normalize=0[vo];[vo]asplit[vo1][vo2];"
+F+="${MIX}amix=inputs=${#CUES[@]}:normalize=0,apad=whole_dur=$LEN[vo];[vo]asplit[vo1][vo2];"   # padded: the ducking stops when its sidechain ends
 F+="[4:a]asplit=${#WHOOSH[@]}"; for i in "${!WHOOSH[@]}"; do F+="[w$i]"; done; F+=";"
 WM=""; for i in "${!WHOOSH[@]}"; do ms=$(awk "BEGIN{print int(${WHOOSH[$i]}*1000)}"); F+="[w$i]adelay=$ms|$ms,volume=0.45[wd$i];"; WM+="[wd$i]"; done
 F+="${WM}amix=inputs=${#WHOOSH[@]}:normalize=0[sfx];"
-F+="[3:a]atrim=0:$LEN,afade=t=in:d=0.6,afade=t=out:st=$(calc "$LEN-2.5"):d=2.5,volume=0.17[mus];"
+MUSIC_END=71.0   # where the track's own ending lands; it's lined up with the end of the video
+MSTART=$(calc "$MUSIC_END-$LEN"); MSTART=$(awk "BEGIN{print ($MSTART<0)?0:$MSTART}")
+F+="[3:a]atrim=$MSTART:$MUSIC_END,asetpts=PTS-STARTPTS,afade=t=in:d=0.6,afade=t=out:st=$(calc "$LEN-0.6"):d=0.6,volume=0.12[mus];"
 F+="[mus][vo1]sidechaincompress=threshold=0.02:ratio=9:attack=12:release=350[duck];"
 F+="[duck][sfx][vo2]amix=inputs=3:normalize=0,loudnorm=I=-15:TP=-1.5,atrim=0:$LEN[a]"
 ffmpeg -y -loglevel error "${INPUTS[@]}" -filter_complex "$F" -map "[v]" -map "[a]" \
