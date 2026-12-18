@@ -86,6 +86,12 @@ struct MenuBarLabel: View {
     var body: some View {
         Image(nsImage: model.menuBarImage)
             .task {
+                // Developer aid: `--show plugins` opens that window at launch.
+                if let i = CommandLine.arguments.firstIndex(of: "--show"), i + 1 < CommandLine.arguments.count {
+                    openWindow(id: CommandLine.arguments[i + 1])
+                    activateApp()
+                    return
+                }
                 guard model.shouldShowWelcome else { return }
                 try? await Task.sleep(for: .milliseconds(600))
                 model.welcomeShown()

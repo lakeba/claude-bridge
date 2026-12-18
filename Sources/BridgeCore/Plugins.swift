@@ -218,7 +218,7 @@ public enum PluginReader {
     }
 
     public static func move(_ p: InstalledPlugin, to destination: [InstalledPlugin], marketplaces: [String: MarketplaceSource?]) -> PluginMove {
-        if p.fromAccount { return .blocked("Comes from this claude.ai account") }
+        if p.fromAccount { return .blocked("It stays with its own claude.ai account") }
         guard let source = p.source else { return .blocked("Its marketplace can't be added to another account") }
         if let known = marketplaces[p.marketplace], known != source {
             return .blocked("Another marketplace is already called \(p.marketplace) there")
