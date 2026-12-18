@@ -170,7 +170,7 @@ Pair two Macs once, then bring a Claude Code session from one to the other with 
 
 You can also stop the session on the other Mac once it's idle; it is archived there when that Claude next closes.
 
-**Security.** Everything is encrypted on the Mac before it leaves it (X25519 key agreement and AES-GCM). The relay only ever holds encrypted data, device names and times. Each Mac's identity key stays in its login keychain. A Mac that has never been paired doesn't contact the relay. Settings → Paired Macs lists paired Macs and removes them.
+**Security.** Everything is encrypted on the Mac before it leaves it (X25519 key agreement and AES-GCM). The relay only ever holds encrypted data, device names and times. Each Mac's identity key stays in its login keychain. A Mac that has never been paired doesn't contact the relay. Settings → Paired Macs lists paired Macs, with **Unpair** for each.
 
 ## Session notifications
 
