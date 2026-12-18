@@ -5,11 +5,15 @@ pub mod bridge;
 pub mod config;
 pub mod files;
 pub mod message;
+pub mod package;
+pub mod pairing;
 pub mod platform;
 pub mod plugins;
 pub mod profiles;
 pub mod registry;
+pub mod relay;
 pub mod router;
+pub mod sessions;
 pub mod usage;
 pub mod wire;
 

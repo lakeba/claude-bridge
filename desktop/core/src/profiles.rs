@@ -414,7 +414,10 @@ fn spawn(mut c: std::process::Command, what: &str) -> Result<(), String> {
 }
 
 /// Opens a terminal running Claude Code in this profile.
-pub fn open_terminal(p: &Profile) -> Result<(), String> {
+pub fn open_terminal(p: &Profile) -> Result<(), String> { open_terminal_in(p, &platform::home(), None) }
+
+/// The same, in a folder, going on with a session.
+pub fn open_terminal_in(p: &Profile, dir: &Path, resume: Option<&str>) -> Result<(), String> {
     let cli = platform::claude_cli().ok_or("Claude Code isn't installed.")?;
     if p.config_dir.is_none() { return Err("This profile has the desktop app only.".into()); }
     let cli = cli.display().to_string();
@@ -427,7 +430,8 @@ pub fn open_terminal(p: &Profile) -> Result<(), String> {
         let mut c = platform::command(&cli);
         console(&mut c);
         environment(&mut c, p);
-        c.current_dir(platform::home());
+        if let Some(id) = resume { c.args(["--resume", id]); }
+        c.current_dir(dir);
         return c.spawn().map(drop).map_err(|e| format!("Claude Code couldn't be opened: {e}"));
     }
     let terminals: [(&str, &[&str]); 8] = [("ptyxis", &["--new-window", "--"]), ("gnome-terminal", &["--"]), ("konsole", &["-e"]), ("xfce4-terminal", &["-x"]),
@@ -440,7 +444,8 @@ pub fn open_terminal(p: &Profile) -> Result<(), String> {
         c.arg("env");
         if let Some(d) = p.config_dir.as_ref().filter(|_| !p.is_default) { c.arg(format!("CLAUDE_CONFIG_DIR={}", d.display())); }
         if let Some(d) = &p.gh_config_dir { c.arg(format!("GH_CONFIG_DIR={}", d.display())); }
-        c.arg(&cli).current_dir(platform::home());
+        c.arg(&cli).current_dir(dir);
+        if let Some(id) = resume { c.args(["--resume", id]); }
         return spawn(c, "The terminal");
     }
     Err("No terminal app was found.".into())

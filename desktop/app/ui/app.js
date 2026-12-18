@@ -20,7 +20,7 @@ const short = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + "B" : n >= 1e6 ? (n / 1e6
 const time = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-let view = null, tab = "profiles", usage = null, board = null, auto = false, busy = "", seen = 0, drag = null;
+let view = null, tab = "profiles", movable = null, usage = null, board = null, auto = false, busy = "", seen = 0, drag = null;
 
 let toastTimer;
 function toast(text, action) {
@@ -139,6 +139,35 @@ const pages = {
         h("p", { class: "wrap", style: "white-space: pre-wrap; margin: 8px 0 0" }, m.text))),
   ] },
 
+  sessions: { title: "Sessions", load: async () => { movable = (await call("movable_sessions")).value || movable || []; }, draw: () => [
+    h("div", { class: "head" }, h("div", {}, h("h1", {}, "Sessions"), h("p", { class: "soft" }, "Go on with a session in another account."))),
+    !movable ? h("p", { class: "soft" }, "Reading…") : movable.map((m) => [h("h2", {}, m.title),
+      m.sessions.length === 0 ? h("p", { class: "soft" }, "No sessions.") : h("div", { class: "card list" }, m.sessions.slice(0, 50).map((s) => h("div", { class: "row" },
+        h("span", { class: `dot ${{ running: "on", busy: "wait" }[s.state] || ""}`, title: s.state }),
+        h("div", { class: "grow" }, h("b", {}, s.title), h("div", { class: "soft small wrap" }, [s.cwd, new Date(s.lastActivity).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })].join(" · "))),
+        movable.length > 1 && button("Move…", () => moveSession(s, m), "", { disabled: s.state === "busy", title: s.state === "busy" ? "Claude is working in it" : "", "aria-label": `Move ${s.title}` }))))]),
+  ] },
+
+  computers: { title: "Computers", load: async () => { if (view.pairing.paired.length) await call("remote_sessions"); }, draw: () => {
+    const p = view.pairing;
+    return [
+      h("div", { class: "head" }, h("div", {}, h("h1", {}, "Computers"), h("p", { class: "soft" }, "Pair with Claude Bridge on another computer, Mac, Windows or Linux, and bring its sessions here.")),
+        p.available && h("div", { class: "row" }, button("Open a link…", () => joinLink("")), button("Invite…", () => act("pair_invite"), "main"))),
+      !p.available && h("div", { class: "banner" }, "Pairing isn't set up in this build."),
+      p.problem && h("div", { class: "banner", role: "alert" }, p.problem),
+      inviteCard(p), joinCard(p),
+      p.transfers.length > 0 && [h("h2", {}, "Transfers"), p.transfers.map((t) => h("div", { class: "card" }, h("b", {}, `${t.title} from ${t.peer}`), t.steps.map((s) => h("div", { class: "small wrap" }, `✓ ${s}`)),
+        t.current && h("div", { class: "small soft" }, t.current), t.error && h("div", { class: "small bad wrap", role: "alert" }, t.error))), p.transfers.some((t) => t.finished) && button("Clear", () => act("clear_transfers"))],
+      p.paired.length === 0 && h("p", { class: "soft" }, "No computer is paired yet. Click Invite on the computer that has the sessions, and open the link on the other one."),
+      p.paired.map((m) => [h("h2", {}, m.peerName, " ", h("span", { class: `dot ${p.online.includes(m.peerID) ? "on" : ""}` }), h("span", { class: "soft small" }, p.online.includes(m.peerID) ? " online" : " not online")),
+        h("div", { class: "card list" }, (p.sessions[m.pairID] || []).map((s) => h("div", { class: "row" }, h("div", { class: "grow" }, h("b", {}, s.title), " ", h("span", { class: "tag" }, s.profile), h("div", { class: "soft small wrap" }, [s.state, s.cwd].join(" · "))),
+          button("Bring here…", () => bringHere(m, s), "", { "aria-label": `Bring ${s.title} here` }))),
+          (p.sessions[m.pairID] || []).length === 0 && h("div", { class: "row soft" }, p.online.includes(m.peerID) ? "Asking for its sessions…" : "Its sessions show up when it is online."),
+          h("div", { class: "row" }, h("div", { class: "grow" }, checkbox(`${m.peerName} may bring sessions from here`, m.allowPeerToBring, { "data-key": `let/${m.pairID}`, onchange: (e) => act("pair_let_bring", { pair: m.pairID, on: e.target.checked }) }).label),
+            button("Unpair…", () => ask(`Unpair ${m.peerName}?`, h("p", {}, "Neither computer can then see the other's sessions. Nothing that was brought over changes."), "Unpair", async () => { await invoke("pair_end", { pair: m.pairID }); await refresh(true); }, { danger: true }), "danger")))]),
+    ];
+  } },
+
   usage: { title: "Usage", load: async () => { usage = (await call("usage_report")).value || usage || []; }, draw: () => [
     h("div", { class: "head" }, h("div", {}, h("h1", {}, "Usage"), h("p", { class: "soft" }, "What Claude Code used on this computer, at API prices. With a subscription you don't pay these amounts."))),
     !usage ? h("p", { class: "soft" }, "Reading…") : usage.map((u) => {
@@ -176,6 +205,58 @@ function budget(u) {
     await refresh(true); await load();
   });
 }
+
+// Moving and bringing sessions
+
+const accountChoice = (list) => h("select", { "aria-label": "Account" }, list.map((p) => h("option", { value: p.id }, p.title)));
+
+function moveSession(s, from) {
+  const to = accountChoice(movable.filter((m) => m.id !== from.id));
+  ask(`Move ${s.title}`, [h("label", {}, "To the account", to), h("p", { class: "soft small", style: "margin-top: 10px" },
+    "The whole conversation goes along, and its first reply there uses more than usual. Here the session is stopped, and leaves Claude's sidebar once that app has been closed. Its history stays.")], "Move", async () => {
+    const done = await invoke("move_session", { session: s.id, from: from.id, to: to.value });
+    await load(); toast(done + ".");
+  });
+}
+
+function bringHere(m, s) {
+  const to = accountChoice(view.profiles.filter((p) => p.configDir)), dest = h("input", { type: "text", id: "dest", spellcheck: false });
+  const project = checkbox("Bring the project too", true), secrets = checkbox("Also its .env files and keys", false), stop = checkbox(`Stop it on ${m.peerName}`, true);
+  invoke("remote_project", { pair: m.pairID, session: s.cliSessionId, cwd: s.cwd }).then((d) => { if (!dest.value) dest.value = d; }).catch(toast);
+  ask(`Bring ${s.title} here`, [h("label", {}, "Account", to), h("label", { for: "dest", style: "display: block; margin-top: 10px" }, "Folder"), dest,
+    h("p", { class: "soft small" }, "Nothing here is overwritten: if the project is already there, the work arrives as a new git branch."), project.label, secrets.label, stop.label], "Bring here", async () => {
+    await invoke("bring_session", { pair: m.pairID, session: s.cliSessionId, project: project.input.checked, secrets: secrets.input.checked, stop: stop.input.checked, dest: dest.value, to: to.value });
+    await refresh(true);
+  }, { check: () => dest.value.trim() ? null : "Choose a folder." });
+}
+
+function joinLink(link) {
+  const i = h("input", { type: "text", value: link, placeholder: "https://…#…", "aria-label": "Link", spellcheck: false });
+  ask("Pair with another computer", [h("p", { class: "soft" }, "Paste the link from the other computer. Only open links you made yourself: a paired computer can let you take its sessions."), i], "Continue", async () => { await invoke("pair_join", { link: i.value }); await refresh(true); });
+}
+
+function inviteCard(p) {
+  const i = p.invite, close = () => act("pair_cancel");
+  if (i.step === "waiting") { const l = h("input", { type: "text", readOnly: true, value: i.link, "aria-label": "Invite link", "data-key": "invite", onfocus: (e) => e.target.select() });
+    return h("div", { class: "card" }, h("b", {}, "Open this link on the other computer"), h("p", { class: "soft small" }, "It works once, for 15 minutes. Send it only to yourself."), l,
+      h("div", { class: "buttons" }, button("Cancel", close), button("Copy", async () => { l.select(); try { await navigator.clipboard.writeText(i.link); } catch { document.execCommand("copy"); } toast("Copied."); }, "main"))); }
+  if (i.step === "askAllow") return h("div", { class: "card" }, h("b", {}, `Allow ${i.name}?`), h("p", { class: "soft small" }, "It will see the names of your sessions and can bring them over."), h("div", { class: "buttons" }, button("Don't allow", () => act("pair_allow", { yes: false })), button("Allow", () => act("pair_allow", { yes: true }), "main")));
+  if (i.step === "showCode") return h("div", { class: "card" }, h("b", {}, `Type this code on ${i.name}`), h("div", { style: "font-size: 34px; letter-spacing: 6px; margin: 8px 0", "aria-label": i.code.split("").join(" ") }, i.code), h("div", { class: "buttons" }, button("Cancel", close)));
+  if (i.step === "done") return h("div", { class: "card row" }, h("b", { class: "grow good" }, `Paired with ${i.name}.`), button("Close", close));
+  if (i.step === "failed") return h("div", { class: "card row" }, h("span", { class: "grow bad" }, i.why), button("Close", close));
+}
+
+function joinCard(p) {
+  const j = p.join, close = () => act("pair_cancel");
+  if (j.step === "enterCode") { const c = h("input", { type: "text", inputMode: "numeric", maxLength: 6, id: "code", "data-key": "code", value: codeSoFar, oninput: (e) => { codeSoFar = e.target.value; }, style: "max-width: 160px; font-size: 20px; letter-spacing: 4px" });
+    return h("form", { class: "card", onsubmit: (e) => { e.preventDefault(); const code = c.value; codeSoFar = ""; act("pair_code", { code }); } }, h("label", { for: "code" }, h("b", {}, `Click Allow on ${j.name}, then type its code here`)), h("div", { class: "row", style: "margin-top: 8px" }, c, h("button", { class: "b main", type: "submit" }, "Pair"), button("Cancel", close)),
+      j.triesLeft < 3 && h("p", { class: "small bad", role: "alert" }, `That wasn't the code. ${plural(j.triesLeft, "try").replace("trys", "tries")} left.`)); }
+  if (j.step === "pairing") return h("div", { class: "card" }, `Pairing with ${j.name}…`);
+  if (j.step === "done") return h("div", { class: "card row" }, h("b", { class: "grow good" }, `Paired with ${j.name}.`), button("Close", close));
+  if (j.step === "failed") return h("div", { class: "card row" }, h("span", { class: "grow bad" }, j.why), button("Close", close));
+}
+let codeSoFar = "";
+async function openedLink() { const l = (await call("opened_link")).value; if (l) { go("computers"); joinLink(l); } }
 
 // Plugins
 
@@ -275,4 +356,5 @@ async function refresh(force) {
 }
 window.__TAURI__.event.listen("changed", () => { if (!document.hidden) refresh(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-refresh(true);
+window.__TAURI__.event.listen("link", openedLink);
+refresh(true).then(openedLink);

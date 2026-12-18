@@ -2,8 +2,9 @@
 //! The window and tray icon of Claude Bridge for Linux and Windows. The engine is in ../core.
 use bridge_core::bridge::{Bridge, Snapshot, Status};
 use bridge_core::config::Config;
+use bridge_core::pairing::{self, Pairing};
 use bridge_core::profiles::{self, AccountInfo, NewProfile, Profile};
-use bridge_core::{platform, plugins, usage};
+use bridge_core::{package, platform, plugins, sessions, usage};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,6 +17,7 @@ use tauri_plugin_notification::NotificationExt;
 
 struct App {
     bridge: Arc<Bridge>,
+    pairing: Arc<Pairing>,
     scanner: Mutex<usage::Scanner>,
     /// One plugin change at a time: Claude Code rewrites whole files.
     changing: Mutex<()>,
@@ -40,7 +42,7 @@ struct ProfileView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct View { profiles: Vec<ProfileView>, config: Config, bridge: Snapshot, has_desktop: bool, has_code: bool, tray: bool, windows: bool, version: &'static str }
+struct View { profiles: Vec<ProfileView>, config: Config, bridge: Snapshot, pairing: pairing::View, has_desktop: bool, has_code: bool, tray: bool, windows: bool, version: &'static str }
 
 fn profile(id: &str) -> Answer<Profile> { profiles::all().into_iter().find(|p| p.id == id).ok_or_else(|| "That profile doesn't exist any more.".into()) }
 
@@ -58,7 +60,7 @@ fn view(app: State<App>) -> View {
             account: p.account(), running: p.data_dir.is_some() && profiles::desktop_pid(&p).is_some(),
             folder: p.config_dir.as_deref().map(platform::tildify), data_folder: p.data_dir.as_deref().map(platform::tildify), profile: p,
         }).collect(),
-        config: app.bridge.config(), bridge: app.bridge.snapshot(), has_desktop: platform::claude_desktop().is_some(), has_code: platform::claude_cli().is_some(),
+        config: app.bridge.config(), bridge: app.bridge.snapshot(), pairing: app.pairing.view(), has_desktop: platform::claude_desktop().is_some(), has_code: platform::claude_cli().is_some(),
         tray: *lock(&app.tray), windows: cfg!(windows), version: env!("CARGO_PKG_VERSION"),
     }
 }
@@ -145,6 +147,58 @@ fn usage_report(app: State<App>) -> Vec<UsageView> {
         Some(UsageView { report: usage::report(&records, today), budget: config.budgets.get(&p.id).copied(), id: p.id, title: p.title })
     }).collect()
 }
+
+// MARK: Sessions and other computers
+
+#[derive(Serialize)]
+struct SessionsOf { id: String, title: String, sessions: Vec<sessions::Candidate> }
+
+#[tauri::command(async)]
+fn movable_sessions(app: State<App>) -> Vec<SessionsOf> {
+    let live = app.bridge.snapshot().sessions;
+    profiles::all().into_iter().filter(|p| p.config_dir.is_some()).map(|p| SessionsOf { sessions: sessions::candidates(&p, &live), id: p.id, title: p.title }).collect()
+}
+
+#[tauri::command(async)]
+fn move_session(app: State<App>, session: String, from: String, to: String) -> Answer<String> {
+    app.bridge.refresh();
+    let (from, to) = (profile(&from)?, profile(&to)?);
+    let c = sessions::candidates(&from, &app.bridge.snapshot().sessions).into_iter().find(|c| c.id == session).ok_or("That session isn't there any more.")?;
+    sessions::move_to(&c, &from, &to)
+}
+
+#[tauri::command(async)]
+fn pair_invite(app: State<App>) -> Answer { app.pairing.create_invite() }
+#[tauri::command(async)]
+fn pair_allow(app: State<App>, yes: bool) -> Answer { app.pairing.allow(yes) }
+#[tauri::command(async)]
+fn pair_cancel(app: State<App>) { app.pairing.cancel(); }
+#[tauri::command(async)]
+fn pair_join(app: State<App>, link: String) -> Answer { app.pairing.join(&link) }
+#[tauri::command(async)]
+fn pair_code(app: State<App>, code: String) -> Answer { app.pairing.enter_code(&code) }
+#[tauri::command(async)]
+fn pair_end(app: State<App>, pair: String) -> Answer { app.pairing.unpair(&pair) }
+#[tauri::command(async)]
+fn pair_let_bring(app: State<App>, pair: String, on: bool) -> Answer { app.pairing.set_allow(&pair, on) }
+#[tauri::command(async)]
+fn remote_sessions(app: State<App>) -> Answer { app.pairing.ask_sessions() }
+/// Asks about the project, and says where it would go here.
+#[tauri::command(async)]
+fn remote_project(app: State<App>, pair: String, session: String, cwd: String) -> Answer<PathBuf> { app.pairing.ask_project(&pair, &session)?; Ok(package::suggest_folder(&cwd)) }
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
+fn bring_session(app: State<App>, pair: String, session: String, project: bool, secrets: bool, stop: bool, dest: String, to: String) -> Answer {
+    app.pairing.bring(pairing::Bring { pair, session, include_project: project, include_secrets: secrets, stop_original: stop, dest: dest.trim().to_owned(), profile: to })
+}
+#[tauri::command(async)]
+fn clear_transfers(app: State<App>) { app.pairing.clear_transfers(); }
+/// A pairing link this app was opened with.
+#[tauri::command]
+fn opened_link(link: State<OpenedLink>) -> Option<String> { lock(&link.0).take() }
+
+struct OpenedLink(Mutex<Option<String>>);
+fn link_argument(args: &[String]) -> Option<String> { args.iter().find(|a| a.starts_with("claudebridge://pair/")).cloned() }
 
 // MARK: Plugins
 
@@ -289,12 +343,19 @@ fn main() {
         std::process::exit(i32::from(r.is_err()));
     }
     let hidden = args.iter().any(|a| a == "--hidden");
+    let link = link_argument(&args);
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|h, _, _| show(h)))
+        .plugin(tauri_plugin_single_instance::init(|h, args, _| {
+            if let (Some(l), Some(s)) = (link_argument(&args), h.try_state::<OpenedLink>()) { *lock(&s.0) = Some(l); let _ = h.emit("link", ()); }
+            show(h);
+        }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![view, create_profile, remove_profile, open_desktop, open_terminal, allow_session, enable_account, set_bridge, trust_versions,
-            set_budget, send_message, usage_report, plugin_board, plugin_copy, plugin_update, plugin_enable, plugin_remove, plugin_undo, plugin_follow, plugin_approve, autostart, quit])
+            set_budget, send_message, usage_report, plugin_board, plugin_copy, plugin_update, plugin_enable, plugin_remove, plugin_undo, plugin_follow, plugin_approve, autostart, quit,
+            movable_sessions, move_session, pair_invite, pair_allow, pair_cancel, pair_join, pair_code, pair_end, pair_let_bring, remote_sessions, remote_project, bring_session,
+            clear_transfers, opened_link])
+        .manage(OpenedLink(Mutex::new(link)))
         .setup(move |a| {
             let handle = a.handle().clone();
             let (h, seen) = (handle.clone(), Mutex::new((None, None)));
@@ -312,11 +373,17 @@ fn main() {
             });
             // Some Linux desktops have no tray: the window then stays the way in.
             let tray = make_tray(&handle).is_ok();
-            a.manage(App { bridge, scanner: Mutex::default(), changing: Mutex::default(), waiting: Mutex::default(), tray: Mutex::new(tray) });
+            let h = handle.clone();
+            let pairing = Pairing::start(env!("RELAY_URL"), env!("RELAY_KEY"), env!("PAIRING_PAGE"), env!("CARGO_PKG_VERSION"), bridge.clone(), move |news| {
+                let _ = h.emit("changed", ());
+                if let Some((title, body)) = news { let _ = h.notification().builder().title(title).body(body).show(); }
+            });
+            a.manage(App { bridge, pairing, scanner: Mutex::default(), changing: Mutex::default(), waiting: Mutex::default(), tray: Mutex::new(tray) });
             let h = handle.clone();
             std::thread::spawn(move || for n in (0u32..40).cycle() {
                 let app = h.state::<App>();
                 sync_accounts(&app.bridge);
+                sessions::apply_pending();
                 if n == 0 { let _ = apply_follows(&app); } // every 10 minutes
                 std::thread::sleep(Duration::from_secs(15));
             });

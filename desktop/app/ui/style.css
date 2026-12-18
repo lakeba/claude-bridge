@@ -19,6 +19,7 @@ main { overflow: auto; padding: 22px 26px 40px; outline: none; }
 h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 24px 0 8px; } p { margin: 0 0 10px; }
 .soft { color: var(--soft); } .small { font-size: 12.5px; } .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 .head { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 16px; }
+.head > .row { flex-wrap: nowrap; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .grow { flex: 1; min-width: 0; } .row b, .wrap { overflow-wrap: anywhere; }
 .list > .row { padding: 9px 0; border-top: 1px solid var(--line); } .list > .row:first-child { border-top: 0; }

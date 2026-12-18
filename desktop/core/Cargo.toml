@@ -15,11 +15,24 @@ interprocess = "2"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 trash = "5"
 walkdir = "2"
+aes-gcm = "0.10"
+base64 = "0.22"
+flate2 = "1"
+getrandom = "0.2"
+hkdf = "0.12"
+hmac = "0.12"
+tar = "0.4"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+ureq = { version = "2", features = ["json"] }
 
 [target.'cfg(windows)'.dependencies]
+# Windows' own TLS and key store.
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+native-tls = "0.2"
+ureq = { version = "2", default-features = false, features = ["json", "native-tls"] }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 [dev-dependencies]

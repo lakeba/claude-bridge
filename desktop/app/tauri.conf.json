@@ -10,6 +10,7 @@
     ],
     "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" }
   },
+  "plugins": { "deep-link": { "desktop": { "schemes": ["claudebridge"] } } },
   "bundle": {
     "active": true,
     "targets": ["deb", "nsis"],
