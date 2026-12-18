@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.6.1</string>
+	<string>0.6.2</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,7 +30,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>68</string>
+	<string>71</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
@@ -43,10 +43,10 @@
 	<string>Copyright © 2026 Giuseppe Porcelli. MIT License.</string>
 	<key>PairingPageURL</key>
 	<string>https://lakeba.github.io/claude-bridge/pair/</string>
-	<key>SUFeedURL</key>
-	<string>https://github.com/lakeba/claude-bridge/releases/latest/download/appcast.xml</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/lakeba/claude-bridge/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>PFsVDPCHddyJFRu3u6dHn/Je770lcClhjognO9SGXX4=</string>
 	<key>SUScheduledCheckInterval</key>
