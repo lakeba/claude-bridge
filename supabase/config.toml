@@ -14,3 +14,7 @@ enabled = false
 [auth.external.google]
 # Turn on with its client id and secret to offer Google sign-in.
 enabled = false
+
+[functions.relay-cleanup]
+# Called by pg_cron without a token; it only removes expired data.
+verify_jwt = false
