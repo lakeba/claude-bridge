@@ -10,7 +10,7 @@ struct ClaudeBridgeApp: App {
         MenuBarExtra {
             MenuView(model: delegate.model)
         } label: {
-            Image(nsImage: delegate.model.menuBarImage)
+            MenuBarLabel(model: delegate.model)
         }
         .menuBarExtraStyle(.window)
 
@@ -42,6 +42,12 @@ struct ClaudeBridgeApp: App {
 
         Window("Doctor", id: "doctor") {
             DoctorView(model: delegate.model)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+
+        Window("Welcome to Claude Bridge", id: "welcome") {
+            WelcomeView(model: delegate.model)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)

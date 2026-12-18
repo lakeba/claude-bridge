@@ -16,6 +16,8 @@ final class AppModel {
     var lastError: String?
     var lastNotes: [String] = []
     var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
+    /// The tab the Settings window shows (set before opening it to jump to one).
+    var settingsTab: SettingsTab = .general
     var instances: [DesktopInstance] = []
     var accounts: [String: AccountInfo] = [:]
     var photos: [String: NSImage] = [:]
@@ -367,6 +369,22 @@ final class AppModel {
     }
 
 
+
+    // MARK: - First launch
+
+    /// True until the welcome window has been shown once on this Mac.
+    var shouldShowWelcome: Bool {
+        Snapshot.folder == nil && !UserDefaults.standard.bool(forKey: "welcomeShown")
+    }
+
+    /// Records that the welcome was shown, and turns on Open at Login the first time (the
+    /// welcome window has the switch to turn it off).
+    func welcomeShown() {
+        UserDefaults.standard.set(true, forKey: "welcomeShown")
+        if SMAppService.mainApp.status != .enabled, Bundle.main.bundleURL.path.hasPrefix("/Applications") {
+            setLaunchAtLogin(true)
+        }
+    }
 
     // MARK: - Login item
 

@@ -85,7 +85,9 @@ final class RelayService {
         guard let c = client else { return }
         if !keychainOK { keychainOK = RelayKeychain.isAvailable() }
         guard keychainOK else {
-            lastError = "Claude Bridge can't reach your keychain, where this Mac's pairing identity is kept. Quit it and open it again from Applications."
+            lastError = RelayKeychain.hasDefaultKeychain()
+                ? "Claude Bridge can't reach your keychain, where this Mac's pairing identity is kept. Quit it and open it again from Applications."
+                : "macOS has no default keychain for your user, so Claude Bridge can't keep this Mac's pairing identity. In Terminal, run: security default-keychain -s login.keychain-db"
             return
         }
         do {

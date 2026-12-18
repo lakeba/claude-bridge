@@ -39,6 +39,7 @@ enum Snapshot {
             ("settings-account", AnyView(AccountTab(model: model).frame(width: 620, height: 440))),
             ("settings-about", AnyView(AboutTab(model: model).frame(width: 620, height: 440))),
             ("new-profile", AnyView(NewProfileView(model: model))),
+            ("welcome", AnyView(WelcomeView(model: model))),
             ("messages", AnyView(MessagesView(model: model))),
             ("doctor", AnyView(DoctorView(model: model))),
             ("usage", AnyView(UsageView(model: model).frame(width: 640, height: 900))),

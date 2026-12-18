@@ -139,7 +139,7 @@ public final class BridgeService: @unchecked Sendable {
         if !config.enabled {
             teardown(); set(.disabled)
         } else if accounts.count < 2 {
-            teardown(); set(.waiting("The bridge needs at least two enabled accounts."))
+            teardown(); set(.waiting("Waiting for a second account."))
         } else if !FileManager.default.fileExists(atPath: config.socketDir, isDirectory: &isDir) || !isDir.boolValue {
             teardown(); set(.waiting("Waiting for Claude Code to create \(config.socketDir)."))
         } else if config.pauseOnUnknownVersion && !untrusted.isEmpty {

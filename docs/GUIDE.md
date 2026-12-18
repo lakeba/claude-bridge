@@ -177,13 +177,11 @@ It runs once 20 seconds after launch; the menu item then shows how many things n
 
 ## Updates
 
-The app checks this repository's GitHub Releases at launch and every 6 hours. Because the repository is private, it downloads through the GitHub CLI (`gh`), which must be installed and signed in (`gh auth login`).
+Updates use **Sparkle**, the standard updater for Mac apps outside the App Store. The app reads its feed from the latest GitHub release (`SUFeedURL` in `Resources/Info.plist`: `…/releases/latest/download/appcast.xml`) at launch and every 6 hours. `scripts/release.sh` writes that `appcast.xml` and attaches it to each release, pointing at the release's zip.
 
-Before installing, it checks the zip's **Ed25519 signature** against the public key built into the app (`Sources/BridgeCore/ReleaseKey.swift`). It then replaces `~/Applications/Claude Bridge.app` and relaunches. The swap runs as its own launchd job, so it finishes after the app quits.
+Before installing, Sparkle checks the zip's **Ed25519 signature** against the public key built into the app (`SUPublicEDKey`, the same release key as `Sources/BridgeCore/ReleaseKey.swift`). Then it replaces the app and relaunches it.
 
-By default a new version shows an **Install** button in the menu; Settings → General → Updates can install updates automatically instead.
-
-Why not Sparkle: Sparkle is the usual updater for Mac apps outside the App Store, but it needs a feed and downloads it can fetch without signing in. A private repository's release files need a GitHub token, and passing that token through GitHub's download redirects is unreliable. `gh` already handles that sign-in.
+Settings → General → Updates turns automatic checks and automatic installs on or off. A build without a feed URL falls back to downloading releases with the GitHub CLI (`gh`).
 
 ### Releasing
 

@@ -1,9 +1,10 @@
 #!/bin/bash
 # Publishes a release that installed copies of Claude Bridge pick up as an update.
 #   scripts/release.sh 0.2.0 ["What changed"]
-# Steps: checks the tree is clean on main, runs the tests, sets the version, builds and
-# ad-hoc signs the app, zips it, signs the zip with the release key (Keychain), commits
-# the version, tags, pushes and creates the GitHub release with the zip and its .sig.
+# Steps: checks the tree is clean on main, runs the tests, sets the version, builds, signs and
+# notarizes the app and DMG, zips the app, signs the zip with the release key (Keychain), writes
+# the Sparkle appcast, commits the version, tags, pushes and creates the GitHub release with the
+# zip, its .sig, the DMG and appcast.xml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -44,14 +45,14 @@ rm -f "$ZIP" "$ZIP.sig"
 ditto -c -k --keepParent "build.noindex/Claude Bridge.app" "$ZIP"
 swift scripts/release-key.swift sign "$ZIP" > "$ZIP.sig"
 
-# Website folder: everything to upload to $PUBLIC_BASE_URL.
-if [ -n "$PUBLIC_BASE_URL" ]; then
-  SITE=build.noindex/site
-  rm -rf "$SITE" && mkdir -p "$SITE"
-  cp "$DMG" "$SITE/" && cp "$DMG" "$SITE/Claude-Bridge.dmg"
-  cp "$ZIP" "$SITE/"
-  BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)"
-  cat > "$SITE/appcast.xml" <<XML
+# Sparkle feed. Installed copies read it from the latest GitHub release
+# (Info.plist SUFeedURL: …/releases/latest/download/appcast.xml), so it is uploaded with the
+# release and points at this release's zip. Sparkle checks the zip's EdDSA signature against
+# SUPublicEDKey, the release key above.
+DOWNLOAD_BASE="${PUBLIC_BASE_URL:-https://github.com/lakeba/claude-bridge/releases/download/$TAG}"
+BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)"
+APPCAST=build.noindex/appcast.xml
+cat > "$APPCAST" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
@@ -63,12 +64,20 @@ if [ -n "$PUBLIC_BASE_URL" ]; then
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<p>$NOTES</p>]]></description>
-      <enclosure url="$PUBLIC_BASE_URL/$(basename "$ZIP")" length="$(stat -f%z "$ZIP")" type="application/octet-stream"
+      <enclosure url="$DOWNLOAD_BASE/$(basename "$ZIP")" length="$(stat -f%z "$ZIP")" type="application/octet-stream"
                  sparkle:edSignature="$(cat "$ZIP.sig")"/>
     </item>
   </channel>
 </rss>
 XML
+
+# Website folder: everything to upload to $PUBLIC_BASE_URL.
+if [ -n "$PUBLIC_BASE_URL" ]; then
+  SITE=build.noindex/site
+  rm -rf "$SITE" && mkdir -p "$SITE"
+  cp "$DMG" "$SITE/" && cp "$DMG" "$SITE/Claude-Bridge.dmg"
+  cp "$ZIP" "$SITE/"
+  cp "$APPCAST" "$SITE/appcast.xml"
   # First-open steps on the page, only while builds are not notarized.
   STEPS=""
   if ! codesign -dvv "build.noindex/Claude Bridge.app" 2>&1 | grep -q "Authority=Developer ID Application" || [ -z "$NOTARY_PROFILE" ]; then
@@ -96,7 +105,7 @@ git add Resources/Info.plist
 git commit -m "Release $VERSION"
 git tag "$TAG"
 git push origin main "$TAG"
-gh release create "$TAG" "$ZIP" "$ZIP.sig" "$DMG" --title "Claude Bridge $VERSION" --notes "$NOTES"
+gh release create "$TAG" "$ZIP" "$ZIP.sig" "$DMG" "$APPCAST" --title "Claude Bridge $VERSION" --notes "$NOTES"
 echo "Released $TAG"
 
 # Homebrew: point the cask in lakeba/homebrew-tap at the new DMG.

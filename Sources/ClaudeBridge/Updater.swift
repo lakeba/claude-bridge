@@ -25,8 +25,8 @@ final class Updater {
         }
     }
 
-    /// Public builds update with Sparkle from the website feed (Info.plist SUFeedURL). Without a
-    /// feed, updates come from the private GitHub repository through `gh`.
+    /// Builds update with Sparkle from the feed in Info.plist (SUFeedURL, the appcast attached to
+    /// the latest GitHub release). A build without a feed falls back to `gh release download`.
     @ObservationIgnored private(set) var sparkle: SPUStandardUpdaterController?
     var usesSparkle: Bool { sparkle != nil }
     static var feedURL: String? {

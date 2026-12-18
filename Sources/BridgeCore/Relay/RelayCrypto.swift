@@ -88,10 +88,20 @@ public enum RelayKeychain {
     /// Whether this process can use the login keychain. An app started outside the user's
     /// session can't; then the relay must stop, not start over as a new device.
     public static func isAvailable() -> Bool {
+        // Without a default keychain, writing would make macOS show a "Keychain Not Found"
+        // dialog offering to reset the keychain; check quietly first.
+        guard hasDefaultKeychain() else { return false }
         let probe = "probe-\(UUID().uuidString)"
         guard write(probe, "1") else { return false }
         defer { delete(probe) }
         return read(probe) == "1"
+    }
+
+    /// Whether this user has a default keychain (some Macs lose the setting; see the message in
+    /// RelayService for the fix).
+    public static func hasDefaultKeychain() -> Bool {
+        var keychain: SecKeychain?
+        return SecKeychainCopyDomainDefault(.user, &keychain) == errSecSuccess && keychain != nil
     }
 
     @discardableResult

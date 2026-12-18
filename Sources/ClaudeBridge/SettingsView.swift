@@ -5,14 +5,14 @@ struct SettingsView: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        TabView {
-            GeneralTab(model: model).tabItem { Label("General", systemImage: "gearshape") }
-            AccountTab(model: model).tabItem { Label("Account", systemImage: "person.crop.circle") }
-            ProfilesTab(model: model).tabItem { Label("Profiles", systemImage: "person.2") }
-            BridgeTab(model: model).tabItem { Label("Bridge", systemImage: "point.3.connected.trianglepath.dotted") }
-            NotificationsTab(model: model).tabItem { Label("Notifications", systemImage: "bell.badge") }
-            PairedMacsTab(model: model).tabItem { Label("Paired Macs", systemImage: "laptopcomputer.and.arrow.down") }
-            AboutTab(model: model).tabItem { Label("About", systemImage: "info.circle") }
+        TabView(selection: $model.settingsTab) {
+            GeneralTab(model: model).tabItem { Label("General", systemImage: "gearshape") }.tag(SettingsTab.general)
+            AccountTab(model: model).tabItem { Label("Account", systemImage: "person.crop.circle") }.tag(SettingsTab.account)
+            ProfilesTab(model: model).tabItem { Label("Profiles", systemImage: "person.2") }.tag(SettingsTab.profiles)
+            BridgeTab(model: model).tabItem { Label("Bridge", systemImage: "point.3.connected.trianglepath.dotted") }.tag(SettingsTab.bridge)
+            NotificationsTab(model: model).tabItem { Label("Notifications", systemImage: "bell.badge") }.tag(SettingsTab.notifications)
+            PairedMacsTab(model: model).tabItem { Label("Paired Macs", systemImage: "laptopcomputer.and.arrow.down") }.tag(SettingsTab.pairedMacs)
+            AboutTab(model: model).tabItem { Label("About", systemImage: "info.circle") }.tag(SettingsTab.about)
         }
         .frame(width: 620, height: 480)
     }
@@ -49,7 +49,7 @@ struct GeneralTab: View {
                     Button("Check Now") { model.updater.check(userInitiated: true) }
                 }
                 Text(model.updater.usesSparkle
-                     ? "Updates come from the Claude Bridge website and are installed only when their signature matches the key built into this app."
+                     ? "Updates come from Claude Bridge's GitHub releases and are installed only when their signature matches the key built into this app."
                      : "Updates come from the private GitHub repository through the GitHub CLI (gh), and are installed only when their signature matches the key built into this app.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -375,8 +375,11 @@ struct BridgeTab: View {
 
 // MARK: - About
 
+enum SettingsTab: Hashable { case general, account, profiles, bridge, notifications, pairedMacs, about }
+
 struct AboutTab: View {
     @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -394,6 +397,7 @@ struct AboutTab: View {
             .font(.callout)
             Text("This relies on undocumented parts of Claude Code. The bridge pauses itself when an untested Claude Code version appears.")
                 .font(.caption).foregroundStyle(.secondary)
+            Button("Show Welcome…") { openWindow(id: "welcome"); activateApp() }
             Spacer()
         }
         .padding(20)

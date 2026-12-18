@@ -44,7 +44,9 @@
 	<key>PairingPageURL</key>
 	<string>https://lakeba.github.io/claude-bridge/pair/</string>
 	<key>SUFeedURL</key>
-	<string></string>
+	<string>https://github.com/lakeba/claude-bridge/releases/latest/download/appcast.xml</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>SUPublicEDKey</key>
 	<string>PFsVDPCHddyJFRu3u6dHn/Je770lcClhjognO9SGXX4=</string>
 	<key>SUScheduledCheckInterval</key>

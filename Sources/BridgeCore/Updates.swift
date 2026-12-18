@@ -1,8 +1,8 @@
 import Foundation
 import CryptoKit
 
-/// Updates come from this repository's GitHub Releases. The repository is private, so the
-/// GitHub CLI (`gh`), already signed in on the Mac, does the downloading. Every release zip
+/// Fallback updater for builds without a Sparkle feed: downloads from this repository's GitHub
+/// Releases with the GitHub CLI (`gh`). Every release zip
 /// carries an Ed25519 signature (`<zip>.sig`, base64) made with the release key; the app only
 /// installs a zip whose signature matches the public key built into it.
 public enum Updates {

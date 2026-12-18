@@ -37,6 +37,20 @@ struct MenuView: View {
                 .padding(.horizontal, 10)
                 MenuItem("Get Claude for Mac…") { NSWorkspace.shared.open(URL(string: "https://claude.ai/download")!) }
             }
+            if model.claudeInstalled && model.profiles.count < 2 {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "person.2.badge.plus").foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Add your other Claude account as a profile. With two, their Claude Code sessions can talk to each other.")
+                            .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        Button("New Profile…") { MenuPanel.close(); openWindow(id: "new-profile"); activateApp() }
+                            .controlSize(.small)
+                    }
+                }
+                .padding(8)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 5)
+            }
             ForEach(model.warnings, id: \.self) { w in
                 Label(w, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
@@ -445,7 +459,7 @@ struct MenuView: View {
             MenuItem("Message a Session…") {
                 openWindow(id: "messages"); activateApp()
             }
-            MenuItem("Settings…", shortcut: "⌘,") { openSettings(); activateApp() }
+            MenuItem("Settings…", shortcut: "⌘,") { model.settingsTab = .general; openSettings(); activateApp() }
                 .keyboardShortcut(",", modifiers: .command)
             MenuItem("Usage…") { openWindow(id: "usage"); activateApp() }
             MenuItem("Clean Up Sessions…") { openWindow(id: "cleanup"); activateApp() }
