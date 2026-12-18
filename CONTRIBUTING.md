@@ -28,4 +28,4 @@ scripts/build-app.sh --install   # build the app bundle and install it in /Appli
 
 The [guide](docs/GUIDE.md) explains the project layout.
 
-By contributing you agree your work is released under the [MIT License](LICENSE).
+Pull requests need agreement to the [Contributor Licence Agreement](CLA.md): you keep the copyright in your work, and the maintainer may release it under the project's current or future licences. Tick the box in the pull request template; CI checks it.

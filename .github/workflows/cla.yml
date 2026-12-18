@@ -1,0 +1,24 @@
+name: CLA
+# Pull requests from outside contributors need the CLA box in the template ticked.
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  pull-requests: read
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the CLA box
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$AUTHOR" = "$OWNER" ]; then echo "Maintainer's own pull request."; exit 0; fi
+          if printf '%s' "$BODY" | grep -Eiq '\- \[[xX]\] I agree to the \[Contributor Licence Agreement\]'; then
+            echo "CLA agreed by $AUTHOR."
+          else
+            echo "::error::Please tick the Contributor Licence Agreement box in the pull request description (see CLA.md)."
+            exit 1
+          fi
