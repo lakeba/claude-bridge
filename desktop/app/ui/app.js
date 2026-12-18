@@ -355,6 +355,7 @@ async function refresh(force) {
   } catch (e) { toast(e); } finally { reading = false; }
 }
 window.__TAURI__.event.listen("changed", () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (tab === "computers" && !document.hidden && view?.pairing.paired.length) invoke("remote_sessions").catch(() => {}); }, 20000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 window.__TAURI__.event.listen("link", openedLink);
 refresh(true).then(openedLink);

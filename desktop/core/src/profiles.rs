@@ -439,6 +439,8 @@ pub fn open_terminal_in(p: &Profile, dir: &Path, resume: Option<&str>) -> Result
     for (t, args) in terminals {
         let Some(path) = platform::find_in_path(t) else { continue };
         let mut c = platform::command(path);
+        // These two may hand over to a running server, which doesn't know this folder.
+        if ["ptyxis", "gnome-terminal"].contains(&t) { c.arg(format!("--working-directory={}", dir.display())); }
         c.args(args);
         // gnome-terminal and ptyxis hand over to a running server, which has its own environment.
         c.arg("env");

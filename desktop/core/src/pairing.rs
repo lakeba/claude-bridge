@@ -195,6 +195,7 @@ impl Pairing {
         all.push(p);
         save_paired(&all)?;
         self.edit(|s| { s.view.paired = all; s.presence = None; });
+        let _ = self.ask_sessions();
         Ok(())
     }
 
