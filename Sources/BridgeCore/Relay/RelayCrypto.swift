@@ -81,6 +81,41 @@ public enum RelayError: Error, CustomStringConvertible {
     }
 }
 
+/// The user's login keychain. Fresh user accounts on recent macOS have a login keychain file
+/// that is not set as the default keychain, and writing to "the default keychain" then makes
+/// macOS show a "Keychain Not Found" dialog offering to reset it. Items are therefore written
+/// to, and looked up in, the login keychain file itself when there is no default.
+public enum LoginKeychain {
+    /// nil when the default keychain should be used as usual.
+    static let explicit: SecKeychain? = {
+        var def: SecKeychain?
+        if SecKeychainCopyDomainDefault(.user, &def) == errSecSuccess, def != nil { return nil }
+        let path = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Keychains/login.keychain-db").path
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        var kc: SecKeychain?
+        return SecKeychainOpen(path, &kc) == errSecSuccess ? kc : nil
+    }()
+
+    /// Whether there is a keychain to write to (the default one, or the login keychain file).
+    public static var exists: Bool {
+        if explicit != nil { return true }
+        var def: SecKeychain?
+        return SecKeychainCopyDomainDefault(.user, &def) == errSecSuccess && def != nil
+    }
+
+    /// Adds the keychain to an add query.
+    public static func forAdd(_ q: [String: Any]) -> [String: Any] {
+        guard let kc = explicit else { return q }
+        var q = q; q[kSecUseKeychain as String] = kc; return q
+    }
+
+    /// Adds the keychain to a search, update or delete query.
+    public static func forSearch(_ q: [String: Any]) -> [String: Any] {
+        guard let kc = explicit else { return q }
+        var q = q; q[kSecMatchSearchList as String] = [kc]; return q
+    }
+}
+
 /// Keychain items of the relay (identity key, session, pair keys), separate from sign-in.
 public enum RelayKeychain {
     static let service = "Claude Bridge relay"
@@ -88,42 +123,35 @@ public enum RelayKeychain {
     /// Whether this process can use the login keychain. An app started outside the user's
     /// session can't; then the relay must stop, not start over as a new device.
     public static func isAvailable() -> Bool {
-        // Without a default keychain, writing would make macOS show a "Keychain Not Found"
-        // dialog offering to reset the keychain; check quietly first.
-        guard hasDefaultKeychain() else { return false }
+        // With no keychain at all, writing would make macOS show a "Keychain Not Found" dialog.
+        guard LoginKeychain.exists else { return false }
         let probe = "probe-\(UUID().uuidString)"
         guard write(probe, "1") else { return false }
         defer { delete(probe) }
         return read(probe) == "1"
     }
 
-    /// Whether this user has a default keychain (some Macs lose the setting; see the message in
-    /// RelayService for the fix).
-    public static func hasDefaultKeychain() -> Bool {
-        var keychain: SecKeychain?
-        return SecKeychainCopyDomainDefault(.user, &keychain) == errSecSuccess && keychain != nil
-    }
-
     @discardableResult
     public static func write(_ account: String, _ value: String) -> Bool {
+        guard LoginKeychain.exists else { return false }
         delete(account)
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecValueData as String: Data(value.utf8),
                                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+        return SecItemAdd(LoginKeychain.forAdd(q) as CFDictionary, nil) == errSecSuccess
     }
 
     public static func read(_ account: String) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true]
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(LoginKeychain.forSearch(q) as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
 
     public static func delete(_ account: String) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
-        SecItemDelete(q as CFDictionary)
+        SecItemDelete(LoginKeychain.forSearch(q) as CFDictionary)
     }
 }

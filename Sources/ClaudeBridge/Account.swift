@@ -3,6 +3,7 @@ import AppKit
 import AuthenticationServices
 import CryptoKit
 import Security
+import BridgeCore
 
 /// Where the account backend lives. Set `SupabaseURL` and `SupabaseAnonKey` in Info.plist
 /// (the anon key is public by design; row-level security protects the data). While they are
@@ -268,7 +269,8 @@ enum Keychain {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecValueData as String: Data(value.utf8),
                                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-        SecItemAdd(q as CFDictionary, nil)
+        guard LoginKeychain.exists else { return }
+        SecItemAdd(LoginKeychain.forAdd(q) as CFDictionary, nil)
     }
 
     static func read(_ account: String) -> String? {
@@ -276,13 +278,13 @@ enum Keychain {
                                 kSecAttrAccount as String: account, kSecReturnData as String: true,
                                 kSecMatchLimit as String: kSecMatchLimitOne]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(LoginKeychain.forSearch(q) as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
 
     static func delete(_ account: String) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
-        SecItemDelete(q as CFDictionary)
+        SecItemDelete(LoginKeychain.forSearch(q) as CFDictionary)
     }
 }

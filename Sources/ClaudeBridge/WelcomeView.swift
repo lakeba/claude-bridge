@@ -7,7 +7,6 @@ import BridgeCore
 struct WelcomeView: View {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -42,7 +41,7 @@ struct WelcomeView: View {
                 step(done: !model.relay.paired.isEmpty,
                      title: "Pair your other Mac (optional)",
                      detail: "Bring a Claude Code session from one Mac to another, encrypted end to end.",
-                     button: "Pair a Mac…") { model.settingsTab = .pairedMacs; openSettings(); activateApp() }
+                     button: "Invite a Mac…") { model.openInvite() }
             }
             .padding(14)
             .background(.quinary, in: RoundedRectangle(cornerRadius: 10))
@@ -95,3 +94,4 @@ struct MenuBarLabel: View {
             }
     }
 }
+

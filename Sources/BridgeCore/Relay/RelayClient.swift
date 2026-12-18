@@ -21,15 +21,24 @@ public actor RelayClient {
     /// A valid access token, signing in anonymously the first time (the session is kept in the Keychain).
     func token() async throws -> String {
         if let t = accessToken, tokenExpiry > Date().addingTimeInterval(60) { return t }
-        if let refresh = RelayKeychain.read("refresh-token"),
-           let data = try? await authCall("token?grant_type=refresh_token", ["refresh_token": refresh]) {
-            try adopt(data)
-        } else {
-            try adopt(try await authCall("signup", [:]))
+        // One sign-in at a time: the actor lets other calls in while this one waits on the
+        // network, and two first-time sign-ups would make this Mac two different devices.
+        if let pending = signingIn { return try await pending.value }
+        let task = Task { () throws -> String in
+            if let refresh = RelayKeychain.read("refresh-token"),
+               let data = try? await authCall("token?grant_type=refresh_token", ["refresh_token": refresh]) {
+                try adopt(data)
+            } else {
+                try adopt(try await authCall("signup", [:]))
+            }
+            guard let t = accessToken else { throw RelayError.badResponse }
+            return t
         }
-        guard let t = accessToken else { throw RelayError.badResponse }
-        return t
+        signingIn = task
+        defer { signingIn = nil }
+        return try await task.value
     }
+    private var signingIn: Task<String, Error>?
 
     private func authCall(_ path: String, _ body: [String: Any]) async throws -> Data {
         var r = URLRequest(url: URL(string: "auth/v1/\(path)", relativeTo: baseURL)!)

@@ -85,9 +85,9 @@ final class RelayService {
         guard let c = client else { return }
         if !keychainOK { keychainOK = RelayKeychain.isAvailable() }
         guard keychainOK else {
-            lastError = RelayKeychain.hasDefaultKeychain()
+            lastError = LoginKeychain.exists
                 ? "Claude Bridge can't reach your keychain, where this Mac's pairing identity is kept. Quit it and open it again from Applications."
-                : "macOS has no default keychain for your user, so Claude Bridge can't keep this Mac's pairing identity. In Terminal, run: security default-keychain -s login.keychain-db"
+                : "Claude Bridge can't find your login keychain, where this Mac's pairing identity is kept."
             return
         }
         do {
@@ -142,8 +142,16 @@ final class RelayService {
                 try await c.createInvite(id: id, name: Self.thisMacName, publicKey: RelayCrypto.publicKeyString(me), expires: expires)
                 inviteID = id; inviteSecret = secret
                 invite = .waiting(link: Self.link(id: id, secret: secret), expires: expires)
-            } catch { invite = .failed("\(error)") }
+            } catch { invite = .failed(Self.friendly(error)) }
         }
+    }
+
+    /// What to show for a relay error: the plain-language ones as they are, server errors briefly.
+    static func friendly(_ error: Error) -> String {
+        if case RelayError.http(let code, _) = error {
+            return "The relay couldn't make the invite (error \(code)). Try again in a moment; if it keeps failing, use Doctor → Copy Report and open an issue."
+        }
+        return "\(error)"
     }
 
     static func link(id: String, secret: Data) -> String {
