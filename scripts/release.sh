@@ -12,8 +12,9 @@ cd "$(dirname "$0")/.."
 source scripts/release.env
 export NOTARY_PROFILE
 if [ -n "$NOTARY_PROFILE" ] && ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
-  echo "Notary profile '$NOTARY_PROFILE' not found: releasing without notarization."
-  NOTARY_PROFILE=""
+  echo "Notary profile '$NOTARY_PROFILE' doesn't work (xcrun notarytool history failed). Fix it, or set"
+  echo "NOTARY_PROFILE= in scripts/release.env to release without notarization."
+  exit 1
 fi
 [ -n "$PUBLIC_BASE_URL" ] && export PUBLIC_FEED_URL="$PUBLIC_BASE_URL/appcast.xml"
 
