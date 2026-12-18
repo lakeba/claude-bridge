@@ -167,8 +167,10 @@ Pair two Macs once, then bring a Claude Code session from one to the other with 
 **Bringing a session.** The paired Mac's sessions appear in the menu, under its name, each with **Bring Here…**. The window shows what comes across:
 - the conversation and its subagents, with folder paths updated for this Mac;
 - the project: git branch and uncommitted changes, into a folder you choose;
-- secret files such as `.env` only if you tick them;
+- secret files such as `.env`, keys and `*.local.*` files, in subfolders too, only if you tick them;
 - which profile's Claude opens it, and roughly how many tokens the first reply there re-reads.
+
+Folders that git ignores, and other git projects inside the project's folder, don't come across. The window names them first, so you can fetch them yourself.
 
 You can also stop the session on the other Mac once it's idle; it is archived there when that Claude next closes.
 

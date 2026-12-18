@@ -81,6 +81,52 @@ import Testing
         #expect(fm.fileExists(atPath: r2.projectPath + "/.env"))
     }
 
+    /// Secrets under other names, in subfolders or in another project inside this one are never
+    /// sent unasked, and what can't come along is named on both sides.
+    @Test func namesWhatStaysBehindAndAsksForEverySecret() throws {
+        let root = fm.temporaryDirectory.appendingPathComponent("pkg-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let src = root.appendingPathComponent("office/app").path
+        func write(_ path: String, _ text: String = "x\n") throws {
+            try fm.createDirectory(atPath: ((src + "/" + path) as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            try text.write(toFile: src + "/" + path, atomically: true, encoding: .utf8)
+        }
+        try write(".gitignore", "platform/\nlegacy/\nnode_modules/\n")
+        run(["init", "-q", "-b", "main"], in: src)
+        for r in ["platform", "candidate"] {
+            try write("\(r)/code.txt"); try write("\(r)/.env")
+            run(["init", "-q"], in: src + "/" + r)
+        }
+        for f in ["legacy/old.txt", "node_modules/a/index.js", "caffè.txt", "password-form.tsx", "xero-app.local.env",
+                  "staging-accounts.local.md.bak-2026", "server/keys/play.p8", "server/.env.local"] { try write(f) }
+        SessionPackage.sh("/usr/bin/xattr", ["-w", "test", "1", src + "/password-form.tsx"])
+        for c in [["config", "user.email", "t@example.com"], ["config", "user.name", "T"], ["add", ".gitignore"], ["commit", "-qm", "first"]] { run(c, in: src) }
+        let history = root.appendingPathComponent("h.jsonl")
+        try "{}\n".write(to: history, atomically: true, encoding: .utf8)
+
+        let secrets = ["server/.env.local", "server/keys/play.p8", "staging-accounts.local.md.bak-2026", "xero-app.local.env"]
+        let info = SessionPackage.projectInfo(src)
+        #expect(info.secretFiles == secrets)
+        #expect(info.leftOut == ["candidate/", "legacy/", "platform/"])
+
+        func bring(_ id: String, secrets: Bool) throws -> SessionPackage.Result {
+            let pkg = try SessionPackage.pack(cliSessionId: id, title: "App", history: history.path, cwd: src, sourceName: "Office",
+                                              includeProject: true, includeSecrets: secrets, into: root)
+            let (m, work) = try SessionPackage.readManifest(pkg, scratch: root)
+            let listed = SessionPackage.sh("/usr/bin/tar", ["-tf", work.path + "/project/untracked.tar"], in: root.path).out
+            #expect(listed.contains("password-form.tsx") && !listed.contains("._"))   // no Mac-only extra files
+            return try SessionPackage.unpack(work, manifest: m, projectPath: root.path + "/home-\(id)/app", codeFolder: root.path + "/code", peerName: "Office")
+        }
+        func there(_ r: SessionPackage.Result) -> Set<String> {
+            Set((fm.enumerator(atPath: r.projectPath)?.compactMap { $0 as? String } ?? []).filter { !$0.hasPrefix(".git/") })
+        }
+        let without = try bring("aaa", secrets: false), files = there(without)
+        #expect(files.contains("caffè.txt") && files.contains("password-form.tsx"))
+        #expect(files.filter { $0.contains(".env") || $0.contains("accounts") || $0.hasSuffix(".p8") || $0.hasPrefix("candidate") } == [])
+        #expect(without.note.contains("platform/") && without.note.contains("Office"))
+        #expect(there(try bring("bbb", secrets: true)).isSuperset(of: secrets))
+    }
+
     @Test func encodesLikeClaudeCode() {
         #expect(SessionPackage.encodeProjectFolder("/Users/gp/TestProjects/claude-bridge") == "-Users-gp-TestProjects-claude-bridge")
         #expect(SessionPackage.destination(for: .init(cliSessionId: "x", title: "", cwd: "/Users/a/P/x", sourceHome: "/Users/a", sourceName: "",

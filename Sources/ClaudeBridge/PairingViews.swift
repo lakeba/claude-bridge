@@ -248,6 +248,13 @@ struct BringView: View {
                     Text(info.isGit ? "Project: git, branch \(info.branch ?? "?"), \(info.changedFiles) changed file\(info.changedFiles == 1 ? "" : "s")" : "Project folder (no git)")
                     Text(info.isGit ? "If you have this repo here, it arrives as a new branch; nothing of yours is touched." : "Heavy folders like node_modules and build output are left out.")
                         .font(.caption).foregroundStyle(.secondary)
+                    if info.isGit, let left = info.leftOut, !left.isEmpty {
+                        Text("Stays on \(mac.peerName): \(SessionPackage.names(left)). Git ignores these, or they are projects of their own.")
+                            .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).help(left.joined(separator: "\n"))
+                    } else if info.isGit, info.leftOut == nil {
+                        Text("Folders that git ignores, and other projects inside this one, stay on \(mac.peerName). Update Claude Bridge there to see which.")
+                            .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    }
                 } else {
                     HStack { Text("Project"); ProgressView().controlSize(.mini) }
                 }
@@ -258,7 +265,7 @@ struct BringView: View {
         }
         if let s = info?.secretFiles, !s.isEmpty {
             Toggle(isOn: $includeSecrets) {
-                VStack(alignment: .leading) { Text("\(s.count) secret file\(s.count == 1 ? "" : "s") (\(s.joined(separator: ", ")))"); Text("Not sent unless ticked.").font(.caption).foregroundStyle(.secondary) }
+                VStack(alignment: .leading) { Text("\(s.count) secret file\(s.count == 1 ? "" : "s") (\(SessionPackage.names(s)))").help(s.joined(separator: "\n")); Text("Not sent unless ticked.").font(.caption).foregroundStyle(.secondary) }
             }.toggleStyle(.checkbox)
         }
         Picker("Open in", selection: $profileID) { ForEach(profiles) { Text("Claude \($0.displayName)").tag($0.id) } }

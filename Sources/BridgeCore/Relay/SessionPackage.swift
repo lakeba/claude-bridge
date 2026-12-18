@@ -23,6 +23,8 @@ public enum SessionPackage {
         public var hasProject: Bool
         public var hasSecrets: Bool
         public var format = 1
+        /// What the sending side knew it left behind.
+        public var leftOut: [String]? = nil
 
         public init(cliSessionId: String, title: String, cwd: String, sourceHome: String, sourceName: String, isGit: Bool,
                     branch: String? = nil, remoteURL: String? = nil, hasProject: Bool, hasSecrets: Bool) {
@@ -38,16 +40,83 @@ public enum SessionPackage {
         public var branch: String?
         public var changedFiles: Int
         public var secretFiles: [String]
+        /// Ignored folders and other git projects inside this one: they don't travel. nil from versions
+        /// that didn't look.
+        public var leftOut: [String]? = nil
     }
 
     static let heavy = ["node_modules", ".build", "build", "dist", ".next", ".venv", "venv", "__pycache__",
                         "DerivedData", ".gradle", "target", ".turbo", ".cache", "Pods"]
     static var fm: FileManager { .default }
 
-    /// Files that look like secrets: they travel only when the user ticks them.
+    /// Files that look like secrets: they travel only when the user ticks them. Names such as
+    /// `password-form.tsx` are code, so words only count in files that hold data.
     public static func isSecret(_ path: String) -> Bool {
         let n = (path as NSString).lastPathComponent.lowercased()
-        return n.hasPrefix(".env") || [".pem", ".key", ".p12", ".pfx"].contains { n.hasSuffix($0) } || n.hasPrefix("id_rsa") || n.hasPrefix("id_ed25519")
+        if n.hasPrefix(".env") || n.hasSuffix(".env") || n.contains(".env.") { return true }
+        if n.contains(".local.") || n.hasSuffix(".local") { return true }   // kept out of git by custom
+        if ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"].contains(where: n.hasPrefix) { return true }
+        if [".npmrc", ".netrc", ".pgpass", ".git-credentials"].contains(n) { return true }
+        let ext = (n as NSString).pathExtension
+        if ["pem", "key", "p8", "p12", "pfx", "jks", "keystore", "ppk", "kdbx"].contains(ext) { return true }
+        return ["", "json", "txt", "md", "csv", "yml", "yaml", "xml", "plist", "ini", "conf", "toml", "bak"].contains(ext)
+            && ["secret", "password", "credential", "service-account", "service_account"].contains(where: n.contains)
+    }
+
+    /// Files below `dir`, as relative paths, without heavy folders. `ownOnly` also leaves out other
+    /// git projects inside it.
+    static func files(in dir: String, ownOnly: Bool) -> [String] {
+        guard let e = fm.enumerator(atPath: dir) else { return [] }
+        var out: [String] = []
+        while let path = e.nextObject() as? String {
+            if e.fileAttributes?[.type] as? FileAttributeType != .typeDirectory { out.append(path); continue }
+            let name = (path as NSString).lastPathComponent
+            if heavy.contains(name) || (ownOnly && (name == ".git" || fm.fileExists(atPath: "\(dir)/\(path)/.git"))) { e.skipDescendants() }
+        }
+        return out
+    }
+
+    /// The names git lists, exactly as they are on disk (without -z it quotes accents and spaces).
+    static func gitList(_ args: [String], in dir: String) -> [String] {
+        gitData(args + ["-z"], in: dir).split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    /// Git's answer without its warnings, byte for byte.
+    static func gitData(_ args: [String], in dir: String) -> Data {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        p.arguments = args
+        p.currentDirectoryURL = URL(fileURLWithPath: dir)
+        p.environment = ProfileManager.cleanEnvironment()
+        let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return Data() }
+        let d = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return p.terminationStatus == 0 ? d : Data()
+    }
+
+    /// What a git project can't bring along: ignored files and folders, and other git projects in it.
+    static func leftOut(_ cwd: String) -> [String] {
+        let ignored = gitList(["ls-files", "--others", "--ignored", "--exclude-standard", "--directory"], in: cwd)
+            .filter { p in !p.split(separator: "/").contains { heavy.contains(String($0)) || $0 == ".DS_Store" } && !isSecret(p) }
+        let projects = gitList(["ls-files", "--others", "--exclude-standard"], in: cwd).filter { $0.hasSuffix("/") }
+        let submodules = gitList(["ls-files", "--stage"], in: cwd).filter { $0.hasPrefix("160000 ") }
+            .compactMap { $0.split(separator: "\t", maxSplits: 1).last.map { "\($0)/" } }
+        return Set(ignored + projects + submodules).sorted()
+    }
+
+    /// A few names for a sentence: "a, b, c and 4 more".
+    public static func names(_ list: [String], limit: Int = 4) -> String {
+        list.count <= limit ? list.joined(separator: ", ") : list.prefix(limit).joined(separator: ", ") + " and \(list.count - limit) more"
+    }
+
+    /// Packs exactly these files.
+    static func tar(_ files: [String], from dir: String, to archive: String, scratch: URL) throws {
+        let list = scratch.appendingPathComponent("list-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: list) }
+        try Data(files.joined(separator: "\0").utf8).write(to: list)
+        let t = sh("/usr/bin/tar", ["--no-mac-metadata", "-cf", archive, "--null", "-T", list.path], in: dir)
+        guard t.status == 0 else { throw RelayError.refused("Couldn't pack the files: \(t.out.prefix(200))") }
     }
 
     @discardableResult
@@ -72,8 +141,10 @@ public enum SessionPackage {
         let isGit = git(["rev-parse", "--is-inside-work-tree"], in: cwd).out.hasPrefix("true")
         let branch = isGit ? git(["rev-parse", "--abbrev-ref", "HEAD"], in: cwd).out.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         let changed = isGit ? git(["status", "--porcelain"], in: cwd).out.split(separator: "\n").count : 0
-        let secrets = ((try? fm.contentsOfDirectory(atPath: cwd)) ?? []).filter(isSecret).sorted()
-        return ProjectInfo(isGit: isGit, branch: branch, changedFiles: changed, secretFiles: secrets)
+        // Secrets that are in git travel with its history anyway.
+        let tracked = isGit ? Set(gitList(["ls-files"], in: cwd)) : []
+        let secrets = files(in: cwd, ownOnly: isGit).filter { isSecret($0) && !tracked.contains($0) }.sorted()
+        return ProjectInfo(isGit: isGit, branch: branch, changedFiles: changed, secretFiles: secrets, leftOut: isGit ? leftOut(cwd) : [])
     }
 
     /// Builds the archive (a .tar.gz) for a session. `history` is its .jsonl file.
@@ -97,29 +168,19 @@ public enum SessionPackage {
                 let branch = info.branch ?? "HEAD"
                 let b = git(["bundle", "create", p.appendingPathComponent("repo.bundle").path, branch == "HEAD" ? "HEAD" : branch], in: cwd)
                 guard b.status == 0 else { throw RelayError.refused("git bundle failed: \(b.out.prefix(200))") }
-                let diff = git(["diff", "--binary", "HEAD"], in: cwd)
-                try Data(diff.out.utf8).write(to: p.appendingPathComponent("changes.patch"))
-                let untracked = git(["ls-files", "--others", "--exclude-standard"], in: cwd).out
-                    .split(separator: "\n").map(String.init).filter { !$0.isEmpty && !isSecret($0) }
-                if !untracked.isEmpty {
-                    let list = work.appendingPathComponent("untracked.txt")
-                    try untracked.joined(separator: "\n").write(to: list, atomically: true, encoding: .utf8)
-                    sh("/usr/bin/tar", ["-cf", p.appendingPathComponent("untracked.tar").path, "-T", list.path], in: cwd)
-                    try? fm.removeItem(at: list)
-                }
+                try gitData(["diff", "--binary", "--no-color", "--no-ext-diff", "HEAD"], in: cwd).write(to: p.appendingPathComponent("changes.patch"))
+                let untracked = gitList(["ls-files", "--others", "--exclude-standard"], in: cwd).filter { !$0.hasSuffix("/") && !isSecret($0) }
+                if !untracked.isEmpty { try tar(untracked, from: cwd, to: p.appendingPathComponent("untracked.tar").path, scratch: dir) }
+                m.leftOut = info.leftOut
                 let remote = git(["remote", "get-url", "origin"], in: cwd)
                 m.remoteURL = remote.status == 0 ? remote.out.trimmingCharacters(in: .whitespacesAndNewlines) : nil
             } else {
-                var args = ["-cf", p.appendingPathComponent("files.tar").path]
-                for x in heavy { args += ["--exclude", x] }
-                args += ["--exclude", ".env*", "--exclude", "*.pem", "--exclude", "*.key", "--exclude", "*.p12", "."]
-                let t = sh("/usr/bin/tar", args, in: cwd)
-                guard t.status == 0 else { throw RelayError.refused("Couldn't pack the folder: \(t.out.prefix(200))") }
+                try tar(files(in: cwd, ownOnly: false).filter { !isSecret($0) }, from: cwd, to: p.appendingPathComponent("files.tar").path, scratch: dir)
             }
             m.hasProject = true
         }
         if includeSecrets, !info.secretFiles.isEmpty {
-            sh("/usr/bin/tar", ["-cf", work.appendingPathComponent("secrets.tar").path] + info.secretFiles, in: cwd)
+            try tar(info.secretFiles, from: cwd, to: work.appendingPathComponent("secrets.tar").path, scratch: dir)
             m.hasSecrets = true
         }
         let enc = JSONEncoder(); enc.outputFormatting = .prettyPrinted
@@ -127,7 +188,7 @@ public enum SessionPackage {
 
         let out = dir.appendingPathComponent("session-\(cliSessionId).tar.gz")
         try? fm.removeItem(at: out)
-        let t = sh("/usr/bin/tar", ["-czf", out.path, "-C", work.path, "."])
+        let t = sh("/usr/bin/tar", ["--no-mac-metadata", "-czf", out.path, "-C", work.path, "."])
         guard t.status == 0 else { throw RelayError.refused("Couldn't pack: \(t.out.prefix(200))") }
         return out
     }
@@ -213,6 +274,7 @@ public enum SessionPackage {
         } else {
             try fm.createDirectory(atPath: dest, withIntermediateDirectories: true)
         }
+        if let left = m.leftOut, !left.isEmpty { note += "; not included, still on \(peerName): \(names(left))" }
         if m.hasSecrets { sh("/usr/bin/tar", ["-xkf", work.appendingPathComponent("secrets.tar").path], in: dest) }
 
         // The conversation, with the project's old path replaced by the new one.
