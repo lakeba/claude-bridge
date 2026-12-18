@@ -24,6 +24,7 @@ enum Snapshot {
         Doctor.gatherLocalFacts(into: &facts)
         model.doctorChecks = Doctor.run(facts)
         model.doctorCheckedAt = Date()
+        model.plugins.previewLoad()
         let t0 = Date()
         let dirs = model.usageProfiles.compactMap { p in p.code.map { (p.id, $0.configDir) } }
         let byDir = model.usageScanner.scan(configDirs: dirs.map(\.1))
@@ -31,6 +32,11 @@ enum Snapshot {
         model.usageUpdatedAt = Date()
         model.lastUsageScan = Date()
         print("usage scan: \(String(format: "%.1f", Date().timeIntervalSince(t0))) s, \(model.usage.values.map(\.count).reduce(0, +)) replies")
+        // What the Plugins window asks when the first profile's plugins go everywhere.
+        let board = model.plugins
+        let pluginAsk = board.profiles.first.flatMap { first in
+            board.question(board.jobs((board.plugins[first.id] ?? []).map { .init(profile: first.id, plugin: $0.id) }, on: board.profiles.map(\.id)))
+        }
         let views: [(String, AnyView)] = [
             ("menu", AnyView(MenuView(model: model))),
             ("settings-general", AnyView(GeneralTab(model: model).frame(width: 620, height: 440))),
@@ -44,6 +50,9 @@ enum Snapshot {
             ("doctor", AnyView(DoctorView(model: model))),
             ("usage", AnyView(UsageView(model: model).frame(width: 640, height: 900))),
             ("move-session", AnyView(MoveSessionView(model: model).frame(height: 760))),
+            ("plugins", AnyView(PluginsView(model: model).frame(width: 940, height: 640))),
+            ("plugins-table", AnyView(PluginTable(board: model.plugins) { _ in true }.frame(width: 760, height: 460))),
+            ("plugins-ask", AnyView(Group { if let ask = pluginAsk { AskSheet(model: model, ask: ask) } })),
             ("cleanup", AnyView(CleanupView(model: model).frame(height: 700))),
         ]
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)

@@ -27,6 +27,8 @@ final class AppModel {
     var claudeInstalled: Bool { claudeAppInstalled || claudeCLIInstalled }
     let updater = Updater()
     let relay = RelayService()
+    /// Plugins of every profile and who follows whom (see PluginBoard.swift).
+    let plugins = PluginBoard()
     @ObservationIgnored var sessionWatcher = SessionWatcher()
     @ObservationIgnored let notificationRouter = NotificationRouter()
     @ObservationIgnored private var watchTimer: Timer?
@@ -62,6 +64,7 @@ final class AppModel {
             Task { @MainActor in self?.receive(snap) }
         }
         relay.model = self
+        plugins.model = self
         guard startBridge else { return }
         notificationRouter.model = self
         UNUserNotificationCenter.current().delegate = notificationRouter
@@ -94,6 +97,7 @@ final class AppModel {
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.refreshProfiles()
+                self?.plugins.followTick()
                 if let self, Date().timeIntervalSince(self.lastUsageScan) > 300 { self.refreshUsage() }
             }
         }

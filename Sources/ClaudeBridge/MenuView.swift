@@ -461,6 +461,7 @@ struct MenuView: View {
             }
             MenuItem("Settings…", shortcut: "⌘,") { model.settingsTab = .general; openSettings(); activateApp() }
                 .keyboardShortcut(",", modifiers: .command)
+            MenuItem(model.plugins.waiting.isEmpty ? "Plugins…" : "Plugins… (waiting for your OK)") { openWindow(id: "plugins"); activateApp() }
             MenuItem("Usage…") { openWindow(id: "usage"); activateApp() }
             MenuItem("Clean Up Sessions…") { openWindow(id: "cleanup"); activateApp() }
             MenuItem(model.doctorIssues > 0 ? "Doctor… (\(model.doctorIssues) to look at)" : "Doctor…") {

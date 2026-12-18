@@ -40,6 +40,12 @@ struct ClaudeBridgeApp: App {
         }
         .defaultPosition(.center)
 
+        Window("Plugins", id: "plugins") {
+            PluginsView(model: delegate.model)
+        }
+        .defaultSize(width: 940, height: 640)
+        .defaultPosition(.center)
+
         Window("Doctor", id: "doctor") {
             DoctorView(model: delegate.model)
         }

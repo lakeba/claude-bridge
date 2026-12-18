@@ -23,6 +23,7 @@ let package = Package(
             // Sparkle.framework is copied into Contents/Frameworks by scripts/build-app.sh.
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
+        .testTarget(name: "ClaudeBridgeTests", dependencies: ["ClaudeBridge", "BridgeCore"]),
         .testTarget(
             name: "BridgeCoreTests",
             dependencies: ["BridgeCore"],

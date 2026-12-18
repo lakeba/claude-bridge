@@ -172,6 +172,26 @@ You can also stop the session on the other Mac once it's idle; it is archived th
 
 **Security.** Everything is encrypted on the Mac before it leaves it (X25519 key agreement and AES-GCM). The relay only ever holds encrypted data, device names and times. Each Mac's identity key stays in its login keychain. A Mac that has never been paired doesn't contact the relay. Settings → Paired Macs lists paired Macs, with **Unpair** for each.
 
+## Plugins across profiles
+
+Menu bar → **Plugins…** shows every profile side by side with its Claude Code plugins.
+
+- **Copy:** drag a plugin onto another profile, or use its **•••** menu. Click several to select them, then drag any one. The area at the bottom copies to every profile.
+- **Update:** drop a newer version on an older one.
+- **Remove, or turn on and off:** the **•••** menu, or drag to **Drop here to remove**.
+- **Undo** takes back a copy, a removal or a switch. Updates can't be undone, because Claude Code only installs a marketplace's current version.
+- **Table** shows what each profile lacks, with a button in every gap.
+
+Plugins made only of skills, commands and agents are copied at once. The window asks first when a plugin **runs code** (hooks, local connectors, language servers, or parts Claude Bridge doesn't recognise), **needs setting up** (a remote connector or options) or **brings other plugins**. If the version that arrives runs code that the one you looked at didn't, it is left turned off and the window says so.
+
+**Follow.** Choose another profile under **Follow**, and this one keeps getting its plugins: new ones, updates, turning on or off, and removals of what it got by following. Claude Bridge checks about once a minute while it runs.
+- New plugins that run code or need setting up wait for your OK.
+- Plugins the profile had by itself aren't removed, and one you remove from it doesn't come back.
+
+**What never moves:** sign-ins, plugin options and saved data. Plugins that come from a claude.ai account or organization stay with that account. Plugins installed for a single project aren't shown.
+
+Every change is made by Claude Code's own `claude plugin` commands, so Claude Code must be installed. Sessions that are already open see the change after a restart. Follow rules are kept in `~/Library/Application Support/ClaudeBridge/plugin-follows.json`.
+
 ## Session notifications
 
 Claude for Mac's own notifications can't tell its copies apart: every profile's Claude shares one app id, so macOS opens whichever it picks when you click. Claude Bridge sends its own instead (Settings → Notifications):
