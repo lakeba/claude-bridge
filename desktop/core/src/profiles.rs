@@ -156,6 +156,8 @@ pub fn create(req: &NewProfile) -> Result<Vec<String>, String> {
     Ok(notes)
 }
 
+const TRASH: &str = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
+
 /// Removes a profile's launcher, command and record. Its folders go to the Trash only when asked.
 pub fn remove(id: &str, trash_data: bool) -> Result<Vec<String>, String> {
     let p = all().into_iter().find(|p| p.id == id && !p.is_default).ok_or("That profile doesn't exist.")?;
@@ -165,8 +167,8 @@ pub fn remove(id: &str, trash_data: bool) -> Result<Vec<String>, String> {
     if let (Some(c), Some(rc)) = (&p.command, &p.rc_path) { remove_command(c, rc).map_err(|e| format!("The command couldn't be removed: {e}"))?; }
     if trash_data {
         for d in [&p.config_dir, &p.data_dir].into_iter().flatten().filter(|d| is_profile_folder(d) && d.exists()) {
-            trash::delete(d).map_err(|e| format!("{} couldn't be moved to the Trash: {e}", platform::tildify(d)))?;
-            notes.push(format!("Moved {} to the Trash.", platform::tildify(d)));
+            trash::delete(d).map_err(|e| format!("{} couldn't be moved to the {TRASH}: {e}", platform::tildify(d)))?;
+            notes.push(format!("Moved {} to the {TRASH}.", platform::tildify(d)));
         }
     }
     modify_registry(|l| l.retain(|v| v["name"] != p.name.as_str()))?;

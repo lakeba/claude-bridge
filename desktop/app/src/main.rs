@@ -76,6 +76,7 @@ fn create_profile(app: State<App>, handle: AppHandle, request: NewProfile) -> An
 #[tauri::command(async)]
 fn remove_profile(app: State<App>, handle: AppHandle, id: String, trash_data: bool) -> Answer<Vec<String>> {
     let p = profile(&id)?;
+    app.bridge.refresh();
     if app.bridge.snapshot().sessions.iter().any(|s| Some(&s.account) == p.sessions_dir().as_ref()) { return Err(format!("End the Claude Code sessions of {} first.", p.title)); }
     // Leave its folder before it goes to the Trash.
     let dir = p.sessions_dir();
