@@ -193,7 +193,7 @@ scripts/release.sh 0.3.0 "What changed"
 
 This runs the tests, sets the version, builds the app, zips it, and signs the zip with the release key. The private key is in the login Keychain as "Claude Bridge release key"; create it with `swift scripts/release-key.swift ensure`. It then commits, tags, pushes and creates the GitHub release with the zip and its `.sig`. Back up that Keychain item: without it, no new release can be signed for installed copies.
 
-The app is signed ad hoc. For a notarized build, which would let it open on another Mac without a Gatekeeper prompt, add a Developer ID identity to `build-app.sh` and run `xcrun notarytool` in `release.sh`.
+Releases are signed with the maintainer's Developer ID Application certificate and notarized (see Public download below). Without that certificate, `build-app.sh` falls back to an Apple Development certificate or an ad hoc signature, which only suit your own Macs.
 
 CI (`.github/workflows/ci.yml`) builds and tests every push to `main`. Note that macOS runners use GitHub Actions minutes faster than Linux ones on private repositories.
 
@@ -223,9 +223,9 @@ To set it up:
 1. **Developer ID certificate:** in Xcode → Settings → Accounts → Manage Certificates → **+** → *Developer ID Application*. `build-app.sh` uses it automatically, with the hardened runtime and a timestamp. Without it, it signs with your Apple Development certificate, which only suits your own Macs.
 2. **Notarization credentials**, stored once:
    ```bash
-   xcrun notarytool store-credentials claude-bridge --apple-id <you> --team-id <TEAMID>
+   xcrun notarytool store-credentials claude-bridge --key AuthKey_<KEYID>.p8 --key-id <KEYID> --issuer <ISSUER-ID>
    ```
-   Then release with `NOTARY_PROFILE=claude-bridge scripts/release.sh 0.4.0 "…"`. The app and the DMG are notarized and stapled.
+   The key is an App Store Connect team API key with the Developer role. `scripts/release.env` sets `NOTARY_PROFILE=claude-bridge`, so `scripts/release.sh` uses it. The app and the DMG are notarized and stapled.
 3. **Website:** set `PUBLIC_BASE_URL` in `scripts/release.env`, e.g. `https://claudebridge.app/download`. Each release then:
    - builds the feed address (`$PUBLIC_BASE_URL/appcast.xml`) into the app;
    - writes `build.noindex/site/` for you to upload to that address. It holds the DMG, a fixed-name `Claude-Bridge.dmg` for your "Download" link, the signed update zip, `appcast.xml` and a basic `index.html` download page.

@@ -176,7 +176,7 @@ Claude Bridge is **free, with every feature included**, and **open source under 
 
 <p align="center"><img src="docs/install.png" width="560" alt="The Claude Bridge installer window"></p>
 
-> **First launch:** until public builds are notarized by Apple, macOS asks you to confirm the app once. The installer window shows how: **System Settings → Privacy & Security → Open Anyway**.
+> Claude Bridge is signed with a Developer ID and notarized by Apple, so it opens like any other app.
 
 ## Getting started in five minutes
 
