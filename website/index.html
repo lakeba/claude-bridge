@@ -232,14 +232,14 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
   <h2>Everything a multi-account Claude setup needs</h2>
   <p class="lead" style="margin-top:14px">One small menu bar app. No servers of ours in the way of your chats, no account to make.</p>
   <div class="feat">
-   <article><span class="tag">Profiles</span><h3>An account per profile</h3><p>Claude for Mac, Claude Code, or both, each with its own sign-in, chats, memory, skills and tools. Made in seconds.</p></article>
+   <article><span class="tag">Profiles</span><h3>An account per profile</h3><p>Claude for Mac, Claude Code, or both, each with its own sign-in, chats, memory, skills and tools, and its own colour in the Dock. Made in seconds.</p></article>
    <article><span class="tag">Bridge</span><h3>Cross-account messages</h3><p>Sessions use Claude Code's own messaging to reach sessions in other accounts. Replies come back by themselves.</p></article>
    <article><span class="tag">Move</span><h3>Move a session to another account</h3><p>Over budget in one account? Continue the same conversation in another, with a cost estimate first.</p></article>
    <article><span class="tag">Bring here</span><h3>Bring a session from another Mac</h3><p>Pair two Macs with a link and a six-digit code, then bring a session home with its project, end-to-end encrypted.</p></article>
    <article><span class="tag">Usage</span><h3>What each account uses</h3><p>Tokens and estimated cost per account, project and model, with weekly budgets that warn you at 80%.</p></article>
    <article><span class="tag">Notifications</span><h3>The right Claude, every time</h3><p>"Finished" and "needs your answer" notifications that name the profile and open the session where it lives.</p></article>
-   <article><span class="tag">Colours</span><h3>Tell windows apart</h3><p>Each profile gets a tinted Claude icon in the Dock and a coloured dot in the menu bar.</p></article>
-   <article><span class="tag">Doctor</span><h3>Fixes itself</h3><p>Checks Claude, every profile, the bridge and updates, and repairs the usual problems with one click.</p></article>
+   <article><span class="tag">Updates</span><h3>Always up to date</h3><p>It finds new versions by itself and installs them in one click, or fully automatically if you like. Every update is notarized by Apple and checked against a key built into the app.</p></article>
+   <article><span class="tag">Welcome &amp; Doctor</span><h3>Set up in a minute</h3><p>A welcome window walks you through your first steps. Doctor checks Claude, every profile and the bridge, and repairs the usual problems with one click.</p></article>
   </div>
  </div>
 </section>
@@ -248,7 +248,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
  <div class="wrap">
   <h2>Running in five minutes</h2>
   <div class="steps">
-   <div><h3>Install</h3><p>Download the DMG, drag Claude Bridge to Applications and open it. It lives in your menu bar.</p></div>
+   <div><h3>Install</h3><p>Download the DMG, drag Claude Bridge to Applications and open it. A welcome window shows you where it lives in the menu bar and what to do next.</p></div>
    <div><h3>Add accounts</h3><p>New Profile… for each account, pick a colour, sign in once in each.</p></div>
    <div><h3>Allow sessions</h3><p>Tick the Claude Code sessions that may talk across accounts.</p></div>
    <div><h3>Give a plan</h3><p>Tell your lead session what to do. It delegates; you decide.</p></div>
@@ -295,10 +295,11 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
    <details><summary>Is it made by Anthropic?</summary><p>No. Claude Bridge is an independent open-source project. It uses Claude's own supported options for separate profiles, and parts of Claude Code that aren't documented for the bridge, so it pauses itself when it sees a Claude Code version it hasn't checked.</p></details>
    <details><summary>Does it cost anything?</summary><p>Claude Bridge is free, with every feature included. Each account uses its own Claude plan as usual.</p></details>
    <details><summary>Is it compatible with claude-multiprofile?</summary><p>Yes. Both tools share the same profile files, so profiles made in either work in both.</p></details>
-   <details><summary>Can I install it with Homebrew?</summary><p>Yes: <code>brew trust lakeba/tap</code>, then <code>brew install --cask lakeba/tap/claude-bridge</code>. Claude Bridge updates itself; <code>brew upgrade</code> works too.</p></details>
+   <details><summary>Can I install it with Homebrew?</summary><p>Yes: <code>brew trust lakeba/tap</code>, then <code>brew install --cask lakeba/tap/claude-bridge</code>. Claude Bridge updates itself; <code>brew upgrade --greedy</code> works too.</p></details>
+   <details><summary>How does it stay up to date?</summary><p>It checks for a new version every few hours and offers to install it with Sparkle, the standard updater for Mac apps. To have updates install without asking, turn on Install updates automatically in Settings → General.</p></details>
    <details><summary>Where can I ask questions or suggest ideas?</summary><p>In <a href="https://github.com/lakeba/claude-bridge/discussions">GitHub Discussions</a>. Bugs go to <a href="https://github.com/lakeba/claude-bridge/issues">Issues</a>, with the report from Doctor.</p></details>
    <details><summary>What do I need?</summary><p>A Mac with macOS 14 or later, and Claude for Mac, Claude Code, or both.</p></details>
-   <details><summary>Is it safe to open?</summary><p>Yes. Every release is signed with a Developer ID and notarized by Apple, so macOS opens it without warnings. The source code is on GitHub.</p></details>
+   <details><summary>Is it safe to open?</summary><p>Yes. Every release is signed with a Developer ID and notarized by Apple, so macOS opens it without warnings. Updates are signed too, and installed only if their signature matches a key built into the app. The source code is on GitHub.</p></details>
    <details><summary>Can chats in Claude for Mac move between accounts?</summary><p>Claude chats live with your account at Anthropic, so they follow you to every Mac signed in to it. Between accounts they can't be transferred. Claude Code sessions are on your Mac, which is why those can move.</p></details>
   </div>
  </div>
