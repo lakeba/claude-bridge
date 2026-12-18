@@ -249,12 +249,46 @@ code{font-family:"JetBrains Mono",monospace}
  <div class="cap" id="c6"><span>Know what each account spends before it runs out</span></div>
  <div class="cap" id="c7"><span>Bring sessions home from another Mac</span></div>
 
+
+ <!-- 2b · Welcome (its own clock: shown from INS for DW seconds, the rest of the film waits) -->
+ <div id="sw" style="position:absolute;inset:0;opacity:0;z-index:60;background:linear-gradient(140deg,#efc2a3,#c9643c 48%,#5e2914)">
+  <div class="grain"></div>
+  <div class="menubar" style="opacity:1"><span>Wed 9:41</span><span class="cbicon" id="swicon"><svg width="22" height="19" viewBox="0 0 28 24" fill="none" stroke="#fff" stroke-width="2.6"><circle cx="5" cy="5" r="3"/><circle cx="23" cy="5" r="3"/><circle cx="14" cy="20" r="3"/><path d="M8 5h12M6.5 7.5l6 10M21.5 7.5l-6 10"/></svg></span></div>
+  <div id="swring" style="position:absolute;right:6px;top:-12px;width:84px;height:62px;border-radius:16px;border:3px solid #fff;opacity:0"></div>
+  <div class="win" id="swwin" style="left:510px;top:110px;width:900px">
+   <div class="tb"><i></i><i></i><i></i><b>Welcome to Claude Bridge</b></div>
+   <div style="padding:34px 44px 30px">
+    <div style="display:flex;align-items:center;gap:26px">
+     <img src="../../website/assets/icon.png" style="width:108px;height:108px;border-radius:24px">
+     <div><h2 style="font-size:40px">Welcome to Claude Bridge</h2><div style="color:#6e6e73;font-size:25px;margin-top:4px">All your Claude accounts on this Mac, in one menu.</div></div>
+    </div>
+    <div style="display:flex;gap:18px;align-items:flex-start;margin-top:26px;font-size:23px">
+     <span style="flex:none;background:#e8e8ec;border-radius:10px;padding:8px 12px"><svg width="26" height="22" viewBox="0 0 28 24" fill="none" stroke="#1d1d1f" stroke-width="2.6"><circle cx="5" cy="5" r="3"/><circle cx="23" cy="5" r="3"/><circle cx="14" cy="20" r="3"/><path d="M8 5h12M6.5 7.5l6 10M21.5 7.5l-6 10"/></svg></span>
+     <span>Claude Bridge lives in the menu bar, at the top right of your screen. Click this icon to see your accounts, their sessions and what each has spent today.</span>
+    </div>
+    <div style="background:#f0f0f3;border-radius:16px;padding:20px 26px;margin-top:24px">
+     <div style="font-weight:700;font-size:24px;margin-bottom:6px">Next steps</div>
+     <div class="step" id="sws1" style="color:#1d1d1f"><span class="ck">✓</span><div><div>Install Claude</div><div style="font-size:19px;color:#86868b">Claude for Mac, Claude Code, or both. Sign in once.</div></div></div>
+     <div class="step" id="sws2" style="color:#1d1d1f"><span class="ck">✓</span><div style="flex:1"><div>Add your other Claude account</div><div style="font-size:19px;color:#86868b">With two, their Claude Code sessions can talk to each other.</div></div><span id="swb2" style="font-size:19px;border:1px solid #d2d2d7;background:#fff;border-radius:8px;padding:4px 14px">New Profile…</span></div>
+     <div class="step" id="sws3" style="color:#1d1d1f"><span class="ck">✓</span><div style="flex:1"><div>Pair your other Mac (optional)</div><div style="font-size:19px;color:#86868b">Bring a session from one Mac to another, encrypted.</div></div><span id="swb3" style="font-size:19px;border:1px solid #d2d2d7;background:#fff;border-radius:8px;padding:4px 14px">Invite a Mac…</span></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:22px;font-size:22px">
+     <span><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#0a7aff;color:#fff;font-size:18px;vertical-align:-4px;margin-right:10px">✓</span>Open Claude Bridge at login</span>
+     <span style="background:#0a7aff;color:#fff;font-weight:600;padding:9px 26px;border-radius:10px">Get Started</span>
+    </div>
+   </div>
+  </div>
+  <div class="cap" id="cw" style="opacity:0"><span>A welcome shows you where it lives and what to do next</span></div>
+ </div>
  <div id="click"></div>
  <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l17 10.5-7.4 1.4L17 22l-3.2 1.4-4.3-8.2L3 20z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
 </div>
 
 <script>
-const TOTAL = 62;
+// The film was made 62 s long; the welcome scene (DW s) is spliced in at INS, and seek() maps
+// film time to the original timeline around it.
+const INS = 11, DW = 7, FREEZE = 10.4;
+const TOTAL = 62 + DW;
 const anims = [], tickers = [];
 const $ = s => document.querySelector(s);
 const ease = 'cubic-bezier(.2,.75,.2,1)';
@@ -387,10 +421,30 @@ A('#bring', [{ opacity: 0 }, { opacity: 1 }], 51.2, .3);
 A('#sentnote', [{ opacity: 0 }, { opacity: 1 }], 51.3, .3);
 A('#arrived', [{ opacity: 0 }, { opacity: 1 }], 53.5, .4);
 
-span('#s8', 56.4, TOTAL + 1, .7);
+span('#s8', 56.4, 63, .7);
+
+// 2b · welcome, on its own clock (w = seconds into the scene)
+const wanims = [];
+function W(sel, kf, at, dur, opts = {}) {
+  document.querySelectorAll(sel).forEach(el => wanims.push(el.animate(kf, { delay: at * 1000, duration: dur * 1000, fill: opts.fill || 'both', easing: opts.easing || ease })));
+}
+W('#sw', [{ opacity: 0, offset: 0 }, { opacity: 1, offset: .5 / 7.5 }, { opacity: 1, offset: 6.9 / 7.5 }, { opacity: 0, offset: 1 }], 0, 7.5, { easing: 'linear' });
+W('#swwin', [{ opacity: 0, transform: 'scale(.94) translateY(24px)' }, { opacity: 1, transform: 'none' }], .35, .8);
+W('#swring', [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'scale(1)', offset: .3 }, { opacity: 1, transform: 'scale(1)', offset: .8 }, { opacity: 0, transform: 'scale(1)' }], 1.6, 1.8);
+W('#swicon', [{ background: 'transparent' }, { background: 'rgba(255,255,255,.35)', offset: .2 }, { background: 'rgba(255,255,255,.35)', offset: .8 }, { background: 'transparent' }], 1.6, 1.8, { easing: 'linear' });
+W('#cw', [{ opacity: 0, offset: 0 }, { opacity: 1, offset: .08 }, { opacity: 1, offset: .92 }, { opacity: 0, offset: 1 }], .8, 6);
+[['#sws1', 3.6], ['#sws2', 4.6], ['#sws3', 5.4]].forEach(([s, at]) =>
+  W(s + ' .ck', [{ background: 'transparent', borderColor: '#d2d2d7', color: 'transparent' }, { background: '#34c759', borderColor: '#34c759', color: '#fff' }], at, .35));
+W('#swb2', [{ opacity: 1 }, { opacity: 0 }], 4.6, .3);
+W('#swb3', [{ opacity: 1 }, { opacity: 0 }], 5.4, .3);
 
 // Seeking: the renderer calls seek(t) for each frame; a browser plays it in a loop.
-window.seek = t => { anims.forEach(a => { a.pause(); a.currentTime = t * 1000; }); tickers.forEach(f => f(t)); };
+window.seek = v => {
+  const t = v < INS ? v : v < INS + DW ? FREEZE : v - DW;   // original timeline
+  const w = v - INS;                                          // welcome scene
+  anims.forEach(a => { a.pause(); a.currentTime = t * 1000; }); tickers.forEach(f => f(t));
+  wanims.forEach(a => { a.pause(); a.currentTime = Math.max(-1, w) * 1000; });
+};
 window.TOTAL = TOTAL;
 function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); $('#stage').style.transform = `scale(${s})`; }
 addEventListener('resize', fit); fit();
