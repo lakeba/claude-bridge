@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude Bridge · Every Claude account, one team</title>
-<meta name="description" content="A free, open-source Mac menu bar app: run all your Claude accounts side by side, let their Claude Code sessions talk, move sessions between accounts and Macs, and see what each account uses.">
+<meta name="description" content="A free, open-source app for Mac, with Windows and Linux coming soon: run all your Claude accounts side by side, let their Claude Code sessions talk, move sessions between accounts and Macs, drag plugins across, and see what each account uses.">
 <meta property="og:title" content="Claude Bridge · Every Claude account, one team">
-<meta property="og:description" content="Run all your Claude accounts side by side on your Mac, orchestrate their sessions as one team, and move work between accounts and Macs. Free and open source.">
+<meta property="og:description" content="Run all your Claude accounts side by side, orchestrate their sessions as one team, and move work between accounts and Macs. Free and open source. On Mac today; Windows and Linux coming soon.">
 <meta property="og:image" content="https://lakeba.github.io/claude-bridge/assets/social.png">
 <meta property="og:url" content="https://lakeba.github.io/claude-bridge/">
+<!-- Windows and Linux wording: see docs/PLATFORMS.md. The two descriptions above are changed by hand; the rest of the page follows WINLINUX in the first script. -->
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,6 +53,11 @@ nav .links a:hover,nav .links a:focus-visible{background:var(--mist);outline:non
 @media(max-width:920px){.hero .grid{grid-template-columns:minmax(0,1fr)}}
 .ctas{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 10px}
 .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.plat{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}
+.plat span,.plat a{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:15px;font-weight:600;color:var(--ink);text-decoration:none;background:var(--card)}
+.plat i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--soft);flex:none}
+.plat .on i{background:#2fa84f;border-color:#2fa84f}
+.plat small{font-weight:400;color:var(--soft);font-size:14px}
 .badges span{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--soft)}
 /* The live mock-up */
 .desk{position:relative;border-radius:22px;padding:18px 18px 26px;background:linear-gradient(140deg,#e8b393,#c9643c 45%,#6b2f18);min-height:520px;box-shadow:0 30px 80px rgba(120,50,20,.25)}
@@ -149,7 +155,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
  <div class="wrap grid">
   <div>
    <h1>Every Claude account.<br>One team.</h1>
-   <p class="lead" style="margin-top:20px">Claude Bridge runs all your Claude accounts side by side on your Mac, lets their Claude Code sessions work together, and moves a session to another account or another Mac when you need it there.</p>
+   <p class="lead" style="margin-top:20px">Claude Bridge runs all your Claude accounts side by side, lets their Claude Code sessions work together, and moves a session to another account or another Mac when you need it there.</p>
    <div class="ctas">
     <a class="btn p" id="dl" href="https://github.com/lakeba/claude-bridge/releases/latest">
      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
@@ -159,8 +165,9 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
      <span>Star on GitHub</span><span id="stars" class="small"></span></a>
     <a class="btn s" href="#demo">
      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
-     <span>Watch the demo</span><span class="small">69 s</span></a>
+     <span>Watch the demo</span><span class="small">74 s</span></a>
    </div>
+   <div class="plat" id="plat" aria-label="Platforms"><span class="on"><i></i>Mac <small>available now</small></span><span data-os="Windows"><i></i>Windows <small>coming soon</small></span><span data-os="Linux"><i></i>Linux <small>coming soon</small></span></div>
    <p class="small" style="margin:0 0 6px">Or with Homebrew: <code>brew trust lakeba/tap &amp;&amp; brew install --cask lakeba/tap/claude-bridge</code></p>
    <p class="small" id="ver">Free and open source · MIT · macOS 14 or later · Apple silicon and Intel</p>
    <div class="badges"><span>Claude for Mac</span><span>Claude Code</span><span>Menu bar app</span><span>No account needed</span></div>
@@ -208,7 +215,8 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
    <button data-t="29.9"><b>0:29</b>Sessions talk</button>
    <button data-t="38.6"><b>0:38</b>Move a session</button>
    <button data-t="46.4"><b>0:46</b>Usage</button>
-   <button data-t="52.5"><b>0:52</b>Another Mac</button>
+   <button data-t="52.5"><b>0:52</b>Plugins</button>
+   <button data-t="56.9"><b>0:56</b>Another Mac</button>
   </div>
  </div>
 </section>
@@ -256,6 +264,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
    <div><h3>Give a plan</h3><p>Tell your lead session what to do. It delegates; you decide.</p></div>
   </div>
   <div class="ctas" style="margin-top:34px"><a class="btn p" id="dl2" href="https://github.com/lakeba/claude-bridge/releases/latest">Download for Mac</a><a class="btn s" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" href="https://github.com/lakeba/claude-bridge/blob/main/docs/GUIDE.md">Read the guide</a></div>
+  <p class="small" data-wl="note" style="margin:14px 0 0">Windows and Linux versions are coming soon. <a href="https://github.com/lakeba/claude-bridge">Watch the repository on GitHub</a> to hear when they're out.</p>
  </div>
 </section>
 
@@ -296,11 +305,12 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
   <div style="margin-top:24px">
    <details><summary>Is it made by Anthropic?</summary><p>No. Claude Bridge is an independent open-source project. It uses Claude's own supported options for separate profiles, and parts of Claude Code that aren't documented for the bridge, so it pauses itself when it sees a Claude Code version it hasn't checked.</p></details>
    <details><summary>Does it cost anything?</summary><p>Claude Bridge is free, with every feature included. Each account uses its own Claude plan as usual.</p></details>
+   <details><summary>Does it run on Windows or Linux?</summary><p data-wl="faq">Not yet. Today Claude Bridge runs on Mac. Windows and Linux versions are being built, with Ubuntu and Debian first on Linux, and there is nothing to download for them yet. To hear when they're out, watch the <a href="https://github.com/lakeba/claude-bridge">GitHub repository</a> (Watch → Custom → Releases).</p></details>
    <details><summary>Is it compatible with claude-multiprofile?</summary><p>Yes. Both tools share the same profile files, so profiles made in either work in both.</p></details>
    <details><summary>Can I install it with Homebrew?</summary><p>Yes: <code>brew trust lakeba/tap</code>, then <code>brew install --cask lakeba/tap/claude-bridge</code>. Claude Bridge updates itself; <code>brew upgrade --greedy</code> works too.</p></details>
    <details><summary>How does it stay up to date?</summary><p>It checks for a new version every few hours and offers to install it with Sparkle, the standard updater for Mac apps. To have updates install without asking, turn on Install updates automatically in Settings → General.</p></details>
    <details><summary>Where can I ask questions or suggest ideas?</summary><p>In <a href="https://github.com/lakeba/claude-bridge/discussions">GitHub Discussions</a>. Bugs go to <a href="https://github.com/lakeba/claude-bridge/issues">Issues</a>, with the report from Doctor.</p></details>
-   <details><summary>What do I need?</summary><p>A Mac with macOS 14 or later, and Claude for Mac, Claude Code, or both.</p></details>
+   <details><summary>What do I need?</summary><p data-wl="need">Today, a Mac with macOS 14 or later, and Claude for Mac, Claude Code, or both. Windows and Linux versions are coming soon.</p></details>
    <details><summary>Is it safe to open?</summary><p>Yes. Every release is signed with a Developer ID and notarized by Apple, so macOS opens it without warnings. Updates are signed too, and installed only if their signature matches a key built into the app. The source code is on GitHub.</p></details>
    <details><summary>Can chats in Claude for Mac move between accounts?</summary><p>Claude chats live with your account at Anthropic, so they follow you to every Mac signed in to it. Between accounts they can't be transferred. Claude Code sessions are on your Mac, which is why those can move.</p></details>
   </div>
@@ -312,16 +322,40 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--mi
   <h2>Put all your Claudes to work</h2>
   <p class="lead" style="margin:14px auto 0">Free, open source, and a minute to set up.</p>
   <div class="ctas" style="justify-content:center"><a class="btn p" id="dl3" href="https://github.com/lakeba/claude-bridge/releases/latest">Download for Mac</a></div>
+  <p class="small" data-wl="short" style="margin:12px 0 0">Windows and Linux coming soon.</p>
  </div>
 </section>
 
 <footer>
  <div class="wrap">
-  <span>Claude Bridge · MIT License · <a href="https://github.com/lakeba/claude-bridge">GitHub</a> · <a href="https://github.com/lakeba/claude-bridge/blob/main/docs/GUIDE.md">Guide</a> · <a href="https://github.com/lakeba/claude-bridge/issues">Issues</a></span>
+  <span>Claude Bridge · <span data-wl="foot">for Mac, with Windows and Linux coming soon</span> · MIT License · <a href="https://github.com/lakeba/claude-bridge">GitHub</a> · <a href="https://github.com/lakeba/claude-bridge/blob/main/docs/GUIDE.md">Guide</a> · <a href="https://github.com/lakeba/claude-bridge/issues">Issues</a></span>
   <span>"Claude" is a trademark of Anthropic. Claude Bridge is not made by, affiliated with or endorsed by Anthropic.</span>
  </div>
 </footer>
 
+<script>
+{
+ // Windows and Linux: "soon" while only the Mac app can be downloaded. Change it to "out" once
+ // their packages are in the latest release, and the pills, notes and answers below switch
+ // (the page's own text is the "soon" wording). See docs/PLATFORMS.md for the other assets.
+ const WINLINUX = "soon";
+ if (WINLINUX === "out") {
+  const rel = "https://github.com/lakeba/claude-bridge/releases/latest";
+  const out = {
+   note: `Also for Windows and Linux: <a href="${rel}">get the package from the latest release</a>.`,
+   short: `Also for <a href="${rel}">Windows and Linux</a>.`,
+   faq: `Yes. Claude Bridge runs on Mac, Windows and Linux. Get the package for your system from the <a href="${rel}">latest release</a>.`,
+   need: "A Mac with macOS 14 or later, a Windows PC or a Linux computer, and Claude's desktop app, Claude Code, or both.",
+   foot: "for Mac, Windows and Linux",
+  };
+  for (const e of document.querySelectorAll("[data-wl]")) e.innerHTML = out[e.dataset.wl];
+  for (const e of document.querySelectorAll("#plat [data-os]")) {
+   const a = document.createElement("a"); a.href = rel; a.className = "on"; a.innerHTML = "<i></i>" + e.dataset.os; e.replaceWith(a);
+  }
+  document.querySelector("#plat .on small").remove();
+ }
+}
+</script>
 <script>
 {
  // Point the download buttons at the latest DMG, and show the version and star count.

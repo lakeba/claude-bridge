@@ -17,16 +17,18 @@
   <a href="https://github.com/lakeba/claude-bridge/stargazers"><img src="https://img.shields.io/github/stars/lakeba/claude-bridge?style=flat&color=c9643c" alt="Stars"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-555" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-555" alt="Universal">
+  <img src="https://img.shields.io/badge/Windows%20%26%20Linux-coming%20soon-555" alt="Windows and Linux: coming soon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT License"></a>
 </p>
 
 <p align="center">
-  <b>Free and open source</b> · Claude Desktop · Claude Code · menu bar app
+  <b>Free and open source</b> · Claude Desktop · Claude Code · menu bar app<br>
+  <!-- Platforms: see docs/PLATFORMS.md --><b>Mac:</b> available now · <b>Windows and Linux:</b> coming soon
 </p>
 
 <p align="center">
   <a href="https://lakeba.github.io/claude-bridge/#demo"><img src="website/assets/demo-thumb.jpg" width="820" alt="Watch the one-minute demo video of Claude Bridge"></a><br>
-  <sub><a href="https://lakeba.github.io/claude-bridge/#demo">Watch the demo (69 seconds)</a> · <a href="website/assets/demo.mp4">download the MP4</a></sub>
+  <sub><a href="https://lakeba.github.io/claude-bridge/#demo">Watch the demo (74 seconds)</a> · <a href="website/assets/demo.mp4">download the MP4</a></sub>
 </p>
 
 <p align="center">
@@ -171,6 +173,8 @@ mindmap
 Claude Bridge is **free, with every feature included**, and **open source under the [MIT License](LICENSE)**. Read the code, build it yourself, change it, share it. Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems privately as [SECURITY.md](SECURITY.md) explains.
 
 ## Install
+
+Claude Bridge runs on **Mac** today (macOS 14 or later, Apple silicon and Intel). **Windows and Linux** versions are being built and can't be downloaded yet; watch this repository's releases to hear when they're out.
 
 1. Download **Claude-Bridge-&lt;version&gt;.dmg** from the [website](https://lakeba.github.io/claude-bridge/) or the [latest release](https://github.com/lakeba/claude-bridge/releases/latest).
 2. Open it and drag **Claude Bridge** to **Applications**.

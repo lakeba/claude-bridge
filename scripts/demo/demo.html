@@ -61,6 +61,21 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
 .step{display:flex;align-items:center;gap:16px;font-size:24px;padding:9px 0;color:#86868b}
 .step .ck{width:34px;height:34px;border-radius:50%;border:2px solid #d2d2d7;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:700;flex:none}
 .box{width:78px;height:96px;border-radius:14px;border:2px solid #d2d2d7;background:#fff;display:grid;place-items:center;font:600 50px "Space Grotesk";color:#1d1d1f}
+/* plugins window */
+.pcol{position:absolute;top:92px;width:452px;height:470px;background:#f4f2f0;border:2px solid transparent;border-radius:16px}
+.pcol .ph{display:flex;align-items:center;gap:12px;padding:16px 18px 4px;font-size:24px;font-weight:600}
+.pcol .ph small{margin-left:auto;font-size:16px;font-weight:500;color:#86868b}
+.prow{position:absolute;left:14px;width:420px;height:60px;background:#fff;border:1px solid #e6e1dd;border-radius:12px;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:21px}
+.prow .pi{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:17px;font-weight:700;flex:none}
+.prow small{margin-left:auto;color:#86868b;font-size:16px}
+.pdrop{position:absolute;bottom:22px;height:62px;border:2px dashed #cfc8c2;border-radius:14px;display:grid;place-items:center;color:#86868b;font-size:19px}
+/* platforms on the end card */
+.plats{display:flex;gap:16px;justify-content:center;margin-top:26px}
+.plats span{display:flex;align-items:center;gap:12px;background:rgba(20,12,8,.42);border:2px solid rgba(255,255,255,.3);border-radius:999px;padding:10px 26px;font:600 30px Inter}
+.plats i{width:14px;height:14px;border-radius:50%;border:2px solid #fff;display:inline-block}
+.plats .on{background:#fff;color:#8a3a17;border-color:#fff}
+.plats .on i{background:#2fa84f;border-color:#2fa84f}
+.plats small{font:500 22px Inter;opacity:.85}
 h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0;letter-spacing:-.02em}
 code{font-family:"JetBrains Mono",monospace}
 </style>
@@ -231,11 +246,13 @@ code{font-family:"JetBrains Mono",monospace}
  <!-- 8 · End -->
  <div class="layer" id="s8" style="display:grid;place-items:center;text-align:center;color:#fff">
   <div>
-   <img src="../../website/assets/icon.png" style="width:150px;height:150px;border-radius:34px;box-shadow:0 30px 80px rgba(60,20,5,.45)">
-   <h1 style="font-size:110px;margin-top:30px">Claude Bridge</h1>
-   <div style="font:500 38px Inter;opacity:.92;margin-top:10px">Free and open source · for macOS</div>
-   <div style="margin-top:44px"><code style="display:inline-block;background:rgba(20,12,8,.72);padding:20px 34px;border-radius:16px;font-size:34px">brew install --cask lakeba/tap/claude-bridge</code></div>
-   <div style="font:600 34px Inter;margin-top:34px">lakeba.github.io/claude-bridge</div>
+   <img src="../../website/assets/icon.png" style="width:140px;height:140px;border-radius:32px;box-shadow:0 30px 80px rgba(60,20,5,.45)">
+   <h1 style="font-size:104px;margin-top:24px">Claude Bridge</h1>
+   <div style="font:500 38px Inter;opacity:.92;margin-top:10px">Free and open source</div>
+   <!-- Platforms: filled by the script below from PLATFORMS (one place to change). -->
+   <div class="plats" id="plats"></div>
+   <div style="margin-top:34px"><code style="display:inline-block;background:rgba(20,12,8,.72);padding:20px 34px;border-radius:16px;font-size:34px">brew install --cask lakeba/tap/claude-bridge</code></div>
+   <div style="font:600 34px Inter;margin-top:28px">lakeba.github.io/claude-bridge</div>
   </div>
  </div>
 
@@ -280,15 +297,61 @@ code{font-family:"JetBrains Mono",monospace}
   </div>
   <div class="cap" id="cw" style="opacity:0"><span>A welcome shows you where it lives and what to do next</span></div>
  </div>
+ <!-- 6b · Plugins (its own clock, like the welcome: shown for DP seconds before scene 7) -->
+ <div id="sp" style="position:absolute;inset:0;opacity:0;z-index:60;background:linear-gradient(140deg,#efc2a3,#c9643c 48%,#5e2914)">
+  <div class="grain"></div>
+  <div class="menubar" style="opacity:1"><span>Wed 9:41</span><span class="cbicon"><svg width="22" height="19" viewBox="0 0 28 24" fill="none" stroke="#fff" stroke-width="2.6"><circle cx="5" cy="5" r="3"/><circle cx="23" cy="5" r="3"/><circle cx="14" cy="20" r="3"/><path d="M8 5h12M6.5 7.5l6 10M21.5 7.5l-6 10"/></svg><i style="background:#c7c7cc"></i><i style="background:#378ADD"></i><i style="background:#3fb26b"></i></span></div>
+  <div class="win" id="spwin" style="left:210px;top:96px;width:1500px;height:770px">
+   <div class="tb"><i></i><i></i><i></i><b>Plugins</b></div>
+   <div style="position:relative;height:724px">
+    <div style="position:absolute;left:30px;right:30px;top:22px;display:flex;align-items:center;gap:16px;font-size:19px;color:#57514d">
+     <span style="display:flex;border:1px solid #d2d2d7;border-radius:10px;overflow:hidden;font-weight:600"><span style="background:#fff;padding:8px 18px;color:#1d1d1f">Side by side</span><span style="padding:8px 18px">Table</span></span>
+     <span style="margin-left:auto;border:1px solid #d2d2d7;border-radius:10px;padding:8px 18px;width:300px;color:#a1a1a6;background:#fff">Search plugins</span>
+    </div>
+    <div class="pcol" style="left:30px">
+     <div class="ph"><span class="av" style="background:#8e8e93">W</span>Work<small>4 plugins</small></div>
+     <div class="prow" style="top:76px"><span class="pi" style="background:#c9643c">R</span>code-review<small>1.4.0</small></div>
+     <div class="prow" style="top:146px"><span class="pi" style="background:#7a5cc7">F</span>frontend-design<small>2.1.0</small></div>
+     <div class="prow" id="psrc" style="top:216px"><span class="pi" style="background:#2f8f4f">N</span>release-notes<small>0.9.2</small></div>
+     <div class="prow" style="top:286px"><span class="pi" style="background:#378ADD">P</span>pdf-tools<small>1.0.3</small></div>
+    </div>
+    <div class="pcol" id="pcol2" style="left:524px">
+     <div class="ph"><span class="av" style="background:#378ADD">P</span>Personal<small id="pcount">2 plugins</small></div>
+     <div class="prow" style="top:76px"><span class="pi" style="background:#c9643c">R</span>code-review<small>1.4.0</small></div>
+     <div class="prow" style="top:146px"><span class="pi" style="background:#378ADD">P</span>pdf-tools<small>1.0.3</small></div>
+     <div class="prow" id="pnew" style="top:216px;opacity:0"><span class="pi" style="background:#2f8f4f">N</span>release-notes<small>0.9.2</small></div>
+    </div>
+    <div class="pcol" style="left:1018px">
+     <div class="ph"><span class="av" style="background:#3fb26b">C</span>Client<small>1 plugin</small></div>
+     <div class="prow" style="top:76px"><span class="pi" style="background:#c9643c">R</span>code-review<small>1.3.0</small></div>
+    </div>
+    <div class="pdrop" style="left:30px;width:946px">Drop here to copy to every profile</div>
+    <div class="pdrop" style="left:1018px;width:452px">Drop here to remove</div>
+    <div id="pdone" style="position:absolute;left:30px;right:30px;top:584px;display:flex;align-items:center;gap:14px;font-size:21px;opacity:0"><span style="color:#2f8f4f;font-weight:700">✓</span>release-notes copied to Personal.<span style="margin-left:auto;border:1px solid #d2d2d7;background:#fff;border-radius:8px;padding:4px 16px;font-size:19px">Undo</span></div>
+   </div>
+  </div>
+  <div class="prow" id="pghost" style="left:254px;top:450px;opacity:0;box-shadow:0 18px 40px rgba(0,0,0,.3);z-index:2"><span class="pi" style="background:#2f8f4f">N</span>release-notes<small>0.9.2</small></div>
+  <svg id="pcursor" viewBox="0 0 24 24" style="position:absolute;left:0;top:0;width:34px;height:34px;opacity:0;z-index:3;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))"><path d="M3 2l17 10.5-7.4 1.4L17 22l-3.2 1.4-4.3-8.2L3 20z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  <div class="cap" id="cp" style="opacity:0"><span>Drag plugins from one account to another</span></div>
+ </div>
  <div id="click"></div>
  <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l17 10.5-7.4 1.4L17 22l-3.2 1.4-4.3-8.2L3 20z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
 </div>
 
 <script>
-// The film was made 62 s long; the welcome scene (DW s) is spliced in at INS, and seek() maps
-// film time to the original timeline around it.
-const INS = 11, DW = 7, FREEZE = 10.4;
-const TOTAL = 62 + DW;
+// Windows and Linux: "soon" while only the Mac app can be downloaded, "out" once their packages
+// are released. This is the one place to change for the end card (or render with PLATFORMS=out,
+// which adds ?platforms=out); assemble.sh picks the matching voice line the same way.
+const PLATFORMS = new URLSearchParams(location.search).get('platforms') || 'soon';
+document.querySelector('#plats').innerHTML = ['Mac', 'Windows', 'Linux'].map(n => {
+  const on = n === 'Mac' || PLATFORMS === 'out';
+  return `<span class="${on ? 'on' : ''}"><i></i>${n}${on ? '' : ' <small>coming soon</small>'}</span>`;
+}).join('');
+// The film was made 62 s long (BASE, now with a longer end card). Two scenes with their own clocks
+// are spliced in: the welcome (DW s, at 11 s of the original timeline) and Plugins (DP s, at 47 s).
+// seek() maps film time to the original timeline around them.
+const DW = 7, DP = 5, BASE = 63;
+const TOTAL = BASE + DW + DP;
 const anims = [], tickers = [];
 const $ = s => document.querySelector(s);
 const ease = 'cubic-bezier(.2,.75,.2,1)';
@@ -421,13 +484,13 @@ A('#bring', [{ opacity: 0 }, { opacity: 1 }], 51.2, .3);
 A('#sentnote', [{ opacity: 0 }, { opacity: 1 }], 51.3, .3);
 A('#arrived', [{ opacity: 0 }, { opacity: 1 }], 53.5, .4);
 
-span('#s8', 56.4, 63, .7);
+span('#s8', 56.4, BASE + 1, .7);
 
 // 2b · welcome, on its own clock (w = seconds into the scene)
-const wanims = [];
-function W(sel, kf, at, dur, opts = {}) {
-  document.querySelectorAll(sel).forEach(el => wanims.push(el.animate(kf, { delay: at * 1000, duration: dur * 1000, fill: opts.fill || 'both', easing: opts.easing || ease })));
-}
+const wanims = [], panims = [];
+const own = list => (sel, kf, at, dur, opts = {}) =>
+  document.querySelectorAll(sel).forEach(el => list.push(el.animate(kf, { delay: at * 1000, duration: dur * 1000, fill: opts.fill || 'both', easing: opts.easing || ease })));
+const W = own(wanims), P = own(panims);
 W('#sw', [{ opacity: 0, offset: 0 }, { opacity: 1, offset: .5 / 7.5 }, { opacity: 1, offset: 6.9 / 7.5 }, { opacity: 0, offset: 1 }], 0, 7.5, { easing: 'linear' });
 W('#swwin', [{ opacity: 0, transform: 'scale(.94) translateY(24px)' }, { opacity: 1, transform: 'none' }], .35, .8);
 W('#swring', [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'scale(1)', offset: .3 }, { opacity: 1, transform: 'scale(1)', offset: .8 }, { opacity: 0, transform: 'scale(1)' }], 1.6, 1.8);
@@ -438,12 +501,36 @@ W('#cw', [{ opacity: 0, offset: 0 }, { opacity: 1, offset: .08 }, { opacity: 1, 
 W('#swb2', [{ opacity: 1 }, { opacity: 0 }], 4.6, .3);
 W('#swb3', [{ opacity: 1 }, { opacity: 0 }], 5.4, .3);
 
+// 6b · plugins, on its own clock: a plugin is dragged from Work to Personal
+P('#sp', [{ opacity: 0, offset: 0 }, { opacity: 1, offset: .5 / (DP + .5) }, { opacity: 1, offset: (DP - .1) / (DP + .5) }, { opacity: 0, offset: 1 }], 0, DP + .5, { easing: 'linear' });
+P('#spwin', [{ opacity: 0, transform: 'scale(.95) translateY(20px)' }, { opacity: 1, transform: 'none' }], .25, .6);
+P('#cp', [{ opacity: 0, offset: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .9 }, { opacity: 0, offset: 1 }], .6, DP - .9);
+const at = (x, y) => ({ transform: `translate(${x}px,${y}px)` });
+P('#pcursor', [{ opacity: 0, ...at(900, 880), offset: 0 }, { opacity: 1, ...at(820, 760), offset: .08 }, { opacity: 1, ...at(470, 478), offset: .3, easing: 'linear' },
+  { opacity: 1, ...at(470, 478), offset: .38 }, { opacity: 1, ...at(964, 478), offset: .68, easing: 'linear' }, { opacity: 1, ...at(964, 478), offset: .8 }, { opacity: 0, ...at(1040, 600), offset: 1 }], .5, 4, { easing: 'ease-in-out' });
+P('#psrc', [{ background: '#fff' }, { background: '#e1ecff' }], 1.75, .15);
+P('#psrc', [{ opacity: 1 }, { opacity: .45 }], 2.0, .2);
+P('#pghost', [{ opacity: 0, left: '254px', transform: 'rotate(0deg) scale(1)', offset: 0 }, { opacity: 1, left: '254px', transform: 'rotate(-2deg) scale(1.04)', offset: .12 },
+  { opacity: 1, left: '748px', transform: 'rotate(-2deg) scale(1.04)', offset: .88 }, { opacity: 0, left: '748px', transform: 'rotate(0deg) scale(1)', offset: 1 }], 1.9, 1.5, { easing: 'ease-in-out' });
+P('#pcol2', [{ borderColor: 'transparent', background: '#f4f2f0', offset: 0 }, { borderColor: '#c9643c', background: '#fbeee6', offset: .25 }, { borderColor: '#c9643c', background: '#fbeee6', offset: .75 }, { borderColor: 'transparent', background: '#f4f2f0', offset: 1 }], 2.5, 1.2, { easing: 'linear' });
+P('#pnew', [{ opacity: 0, transform: 'scale(.9)', background: '#dff5e6' }, { opacity: 1, transform: 'none', background: '#dff5e6', offset: .4 }, { opacity: 1, transform: 'none', background: '#fff' }], 3.25, .9);
+P('#psrc', [{ opacity: .45, background: '#e1ecff' }, { opacity: 1, background: '#fff' }], 3.3, .3);
+P('#pdone', [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 3.5, .35);
+
 // Seeking: the renderer calls seek(t) for each frame; a browser plays it in a loop.
+// Each spliced scene: where it starts on the original timeline, how long it is, the original
+// frame that stays behind it, and its animations.
+const SPLICES = [{ at: 11, dur: DW, freeze: 10.4, anims: wanims }, { at: 47, dur: DP, freeze: 46.6, anims: panims, count: true }];
 window.seek = v => {
-  const t = v < INS ? v : v < INS + DW ? FREEZE : v - DW;   // original timeline
-  const w = v - INS;                                          // welcome scene
+  let shift = 0, frozen = null;
+  for (const s of SPLICES) {
+    const local = v - (s.at + shift);                           // seconds into this scene
+    s.anims.forEach(a => { a.pause(); a.currentTime = Math.max(-1, local) * 1000; });
+    if (s.count) $('#pcount').textContent = local > 3.3 ? '3 plugins' : '2 plugins';
+    if (frozen === null && local >= 0) { if (local < s.dur) frozen = s.freeze; else shift += s.dur; }
+  }
+  const t = frozen ?? v - shift;                                // original timeline
   anims.forEach(a => { a.pause(); a.currentTime = t * 1000; }); tickers.forEach(f => f(t));
-  wanims.forEach(a => { a.pause(); a.currentTime = Math.max(-1, w) * 1000; });
 };
 window.TOTAL = TOTAL;
 function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); $('#stage').style.transform = `scale(${s})`; }

@@ -32,11 +32,19 @@
 "Usage shows what each account spends, with weekly budgets that warn you before you hit the limit."
 ],
 [
+"lp",
+"Need a plugin in another account? Just drag it across."
+],
+[
 "l7",
 "Pair another Mac with a six-digit code, and bring a session home: the chat, the commits, even uncommitted changes. Encrypted end to end."
 ],
 [
 "l8",
-"Claude Bridge. Free and open source, for your Mac."
+"Claude Bridge. Free and open source. On Mac today, with Windows and Linux coming soon."
+],
+[
+"l8out",
+"Claude Bridge. Free and open source, for Mac, Windows and Linux."
 ]
 ]

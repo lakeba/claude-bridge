@@ -1,6 +1,7 @@
 // Renders scripts/demo/demo.html frame by frame.
 //   node render.cjs out.mp4            whole video (30 fps, 1920x1080, H.264)
 //   node render.cjs shots/ 3 14 25     stills at the given seconds
+//   PLATFORMS=out node render.cjs …   end card with Windows and Linux as available (default: coming soon)
 // Needs Playwright (npm i playwright; npx playwright install chromium) and ffmpeg.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -9,7 +10,7 @@ const path = require('path');
   const [out, ...times] = process.argv.slice(2);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  await page.goto('file://' + path.join(__dirname, 'demo.html') + '?render');
+  await page.goto('file://' + path.join(__dirname, 'demo.html') + '?render&platforms=' + (process.env.PLATFORMS === 'out' ? 'out' : 'soon'));
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   if (times.length) {

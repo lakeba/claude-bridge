@@ -4,6 +4,8 @@
 
 A macOS menu bar app for people who use **several Claude accounts on one Mac**.
 
+> **Platforms.** This guide covers the Mac app, the only one available today. Windows and Linux versions are being built and can't be downloaded yet. (Wording to change when they are: see [PLATFORMS.md](PLATFORMS.md).)
+
 - **Profiles.** Create, open and remove Claude profiles (Claude Desktop and Claude Code), each with its own sign-in, chats, settings and tools. It uses the same files and folders as [claude-multiprofile](https://github.com/jmdarre-v/claude-multiprofile), so profiles made by either tool work in both.
 - **Bridge.** Lets Claude Code sessions in different accounts message each other with `SendMessage`. Without the bridge, `/list-agents` only shows sessions of the same account.
 - **Messages.** Write to any Claude Code session in any account from the menu bar; replies come back to the app, with a notification.
