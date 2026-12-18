@@ -136,7 +136,8 @@ You stay in charge: sessions only talk if **you** tick them as allowed, and Clau
 | ✉️ **Message any session** | Write to any running session from the menu bar and read its reply there, with a notification. |
 | 🎨 **Colours** | Each profile gets a tinted Claude icon in the Dock, and the menu bar shows a coloured dot for every account that's open. |
 | 🛟 **Right account, always** | A profile opened the wrong way is reopened on the right account automatically; two profiles signed in to the same account trigger a warning. |
-| 🔄 **Always current** | Each profile's copy of Claude is kept up to date, and Claude Bridge updates itself, checking every update's signature. |
+| 👋 **Guided start** | A welcome window on first launch shows where Claude Bridge lives in the menu bar and walks you through the next steps: install Claude, add your other account, pair your other Mac. |
+| 🔄 **Always current** | Claude Bridge updates itself with Sparkle, in one click or fully automatically, and installs an update only if its signature matches the key built into the app. Each profile's copy of Claude is kept up to date too. |
 | 🔒 **Safe by default** | Per-account allow lists, rate limits, loop protection, a version guard, and logs that record who talked to whom, never what was said. |
 | 📊 **Usage** | What Claude Code used in each account, by day, project and model, priced at API rates, with weekly budgets that notify you and a CSV export. |
 | ↔️ **Move sessions** | Continue a Claude Code session in another account to spread spending: it appears in that account's Claude for Mac or opens in Terminal, with a cost estimate first. |
@@ -172,11 +173,11 @@ Claude Bridge is **free, with every feature included**, and **open source under 
 
 1. Download **Claude-Bridge-&lt;version&gt;.dmg** from the [website](https://lakeba.github.io/claude-bridge/) or the [latest release](https://github.com/lakeba/claude-bridge/releases/latest).
 2. Open it and drag **Claude Bridge** to **Applications**.
-3. Open it. Its icon appears in the menu bar, at the top right of your screen.
+3. Open it. A welcome window shows where its icon lives in the menu bar, at the top right of your screen, and the next steps. It also turns on **Open at Login**; untick it there if you'd rather not.
 
-<p align="center"><img src="docs/install.png" width="560" alt="The Claude Bridge installer window"></p>
+<p align="center"><img src="docs/install.png" width="440" alt="The Claude Bridge installer window">&nbsp;&nbsp;<img src="docs/welcome.png" width="300" alt="The Claude Bridge welcome window with its next steps"></p>
 
-> Claude Bridge is signed with a Developer ID and notarized by Apple, so it opens like any other app.
+> Claude Bridge is signed with a Developer ID and notarized by Apple, so it opens like any other app. It keeps itself up to date: new versions are offered in one click, or installed automatically if you turn that on in Settings → General.
 
 ## Getting started in five minutes
 
@@ -198,6 +199,8 @@ With Homebrew:
 brew trust lakeba/tap
 brew install --cask lakeba/tap/claude-bridge
 ```
+
+Claude Bridge then updates itself. To update it through Homebrew instead, use `brew upgrade --greedy claude-bridge` (plain `brew upgrade` skips apps that update themselves).
 
 Prefer to build it yourself? `scripts/build-app.sh --install`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
